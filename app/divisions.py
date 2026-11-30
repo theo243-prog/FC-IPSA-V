@@ -14,13 +14,14 @@ Divisions de saison 1v1 (22/11/2026, branche divisions, seuils choisis par Théo
 """
 from datetime import datetime
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 from sqlalchemy import Column, DateTime, Integer, String, UniqueConstraint
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from . import credit_log
-from .common import optional_user
+from .common import optional_user, require_admin
 from .database import Base, get_db
 from .models import User
 
@@ -90,11 +91,20 @@ def reached(db: Session, user_id: str, season: str = None) -> set:
     return {r.division for r in db.query(DivisionReached).filter_by(user_id=user_id, season=season).all()}
 
 
+def season_ready(db: Session) -> bool:
+    """La saison du mois est-elle vraiment commencée ? À minuit le 1er, le mois change tout de suite, mais la saison d'avant n'est
+    clôturée (Elo remis à 1000) qu'au passage suivant de la tâche de fond : entre les deux, l'Elo est encore celui du mois fini.
+    Bug du 01/12/2026 : un joueur Élite a reçu les récompenses Or → Élite de décembre pendant ce court moment."""
+    from . import seasons
+    st = db.query(seasons.SeasonState).first()
+    return st is None or st.current_key == seasons.current_key()          # (pas encore de ligne : tout premier démarrage)
+
+
 def check(db: Session, user: User) -> list:
     """Donne les divisions atteintes pour la première fois ce mois-ci (Or et au-dessus) avec leur récompense. Sans commit.
-    Renvoie les nouvelles divisions [{id, name, icon, credits, pack}]."""
+    Renvoie les nouvelles divisions [{id, name, icon, credits, pack}]. Rien tant que la saison d'avant n'est pas clôturée (season_ready)."""
     from . import missions, push
-    if user is None or user.elo is None:
+    if user is None or user.elo is None or not season_ready(db):
         return []
     season = _season()
     have = reached(db, user.id, season)
@@ -151,6 +161,80 @@ def close(db: Session, key: str, final_elos: dict) -> None:
         did = division_of(elo)["id"]
         if not db.query(DivisionReached).filter_by(user_id=uid, season=key, division=did).first():
             db.add(DivisionReached(user_id=uid, season=key, division=did, credits=0))
+
+
+def legit_best_elo(db: Session, user_id: str, season: str) -> int:
+    """L'Elo le plus haut vraiment atteint pendant la saison : 1000 au départ, puis l'Elo après chaque match 1v1 du mois, en ignorant les
+    matchs joués avant la remise à 1000 (ceux du tout début du mois, encore avec l'Elo du mois d'avant)."""
+    from . import seasons
+    from .models import Duel
+    start, end = seasons.bounds(season)
+    best, started = seasons.ELO_START, False
+    for d in db.query(Duel).filter(Duel.created_at >= start, Duel.created_at < end, (Duel.challenger_id == user_id) | (Duel.defender_id == user_id)).order_by(Duel.created_at, Duel.id).all():
+        before, after = (d.elo_challenger_before, d.elo_challenger_after) if d.challenger_id == user_id else (d.elo_defender_before, d.elo_defender_after)
+        if not started and before != seasons.ELO_START:
+            continue                                             # match d'avant la remise à 1000 : ne compte pas
+        started = True
+        best = max(best, after)
+    return best
+
+
+def rollover_fix(db: Session, season: str, apply: bool) -> dict:
+    """Retire les récompenses de division versées à tort pour la saison `season` (division au-dessus de l'Elo vraiment atteint ce mois-ci) :
+    crédits repris (jamais sous 0 : le reste est noté), pack repris s'il n'est pas encore ouvert, et la division redevient à gagner."""
+    from . import push, game_logic
+    from .models import PackState
+    out, users, touched = [], {}, set()
+    for r in db.query(DivisionReached).filter_by(season=season).order_by(DivisionReached.user_id, DivisionReached.id).all():
+        if r.division not in RANK:
+            continue
+        uid = r.user_id
+        if uid not in users:
+            users[uid] = legit_best_elo(db, uid, season)
+        best = users[uid]
+        if RANK[r.division] <= RANK[division_of(best)["id"]]:
+            continue                                             # division vraiment atteinte : on n'y touche pas
+        user = db.get(User, uid)
+        row = {"pseudo": user.pseudo if user else uid, "division": r.division, "credits": r.credits or 0, "pack": r.pack, "best_elo": best}
+        if apply and user is not None:
+            take = min(int(r.credits or 0), max(0, user.credits or 0))
+            if take:
+                credit_log.add(user, -take, "Correction de division", "récompense %s versée par erreur (changement de saison)" % _info(RANK[r.division])["name"])
+            row["credits_taken"], row["credits_missing"] = take, int(r.credits or 0) - take
+            if r.pack:
+                field = game_logic.PACK_TYPES[r.pack]["token_field"]
+                ps = db.query(PackState).filter_by(user_id=uid).first()
+                if ps is not None and (getattr(ps, field, 0) or 0) > 0:
+                    setattr(ps, field, getattr(ps, field) - 1); row["pack_taken"] = True
+                else:
+                    row["pack_taken"] = False                     # déjà ouvert : impossible à reprendre
+            db.delete(r)
+            touched.add(uid)
+        out.append(row)
+    if apply:
+        db.flush()
+        for uid in touched:
+            try:
+                push.enqueue(db, uid, "duels", "Correction de tes divisions", "Au changement de saison, des récompenses de division t'ont été données par erreur : elles sont reprises et redeviennent à gagner ce mois-ci.", url="/#duels", tag="division")
+            except Exception:
+                pass
+    return {"season": season, "applied": apply, "count": len(out), "rows": out}
+
+
+class RolloverFixRequest(BaseModel):
+    season: str = ""
+    dry_run: bool = True
+
+
+@router.post("/admin/divisions-rollover-fix", dependencies=[Depends(require_admin)])
+def admin_rollover_fix(payload: RolloverFixRequest, db: Session = Depends(get_db)):
+    from . import seasons
+    season = (payload.season or "").strip() or seasons.current_key()
+    if len(season) != 7 or season[4] != "-":
+        raise HTTPException(status_code=400, detail="Saison au format AAAA-MM")
+    out = rollover_fix(db, season, apply=not payload.dry_run)
+    db.commit()
+    return out
 
 
 def best_of(db: Session, user_id: str, season: str):
