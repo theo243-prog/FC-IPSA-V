@@ -53,6 +53,8 @@ def summarize(path: str, payload) -> str:
         if name == "set-test-account": return "Compte de test %s : %s" % (who, "oui" if p.get("is_test", True) else "non")
         if name == "reset-missions": return "Missions et série remises à zéro pour %s" % who
         if name == "create-unique-card": return "Carte unique %s (%s, %s)%s" % (_s(p, "name"), _s(p, "tier"), _s(p, "poste", "X"), " offerte à " + _s(p, "grant_to_pseudo") if _s(p, "grant_to_pseudo") else "")
+        if name == "advent-open": return "Calendrier de l'avent : case %s ouverte pour %s" % (_s(p, "day"), who)
+        if name == "advent-settings": return "Calendrier de l'avent : début le %s" % _s(p, "start")
         if name == "all-cards": return "Toutes les cartes pour %s : %s" % (who, "oui" if p.get("enabled", True) else "non")
         if name == "create-card": return "Carte %s (%s) créée%s" % (_s(p, "player_name"), _s(p, "tier"), " et offerte à " + who if who else "")
         if name == "delete-card": return "Carte %s (%s) supprimée" % (_s(p, "player_name"), _s(p, "tier"))

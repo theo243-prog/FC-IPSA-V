@@ -8,6 +8,8 @@ Ces textes sont publics : rien d'interne ni de réservé à l'administration.
 """
 
 ENTRIES = [
+    {"id": "2026-12-calendrier-avent", "date": "2026-11-30", "category": "autre", "title": "🎄 Le calendrier de l'avent est arrivé !",
+     "text": "Du 1er au 25 décembre, une case à ouvrir chaque jour dans l'onglet Packs : crédits, packs, Poppers, gels de fatigue… Le 24, un pack d'édition limitée Noël, et le 25 un pack ultra. Tu as oublié un jour ? Pas de panique, les cases passées restent à ouvrir jusqu'au 25. Ouvre les 25 pour gagner le titre « Lutin du club » !"},
     {"id": "2026-11-echange-quantites", "date": "2026-11-30", "category": "économie", "title": "🔁 Échanges : plusieurs cartes d'un coup",
      "text": "Tu peux maintenant échanger plusieurs exemplaires en une seule proposition, par exemple 5 cartes de l'un contre 5 cartes de l'autre. Choisis simplement le nombre de chaque côté. Si tu donnes tous tes exemplaires d'une carte, elle part avec son niveau ; sinon, ta carte évoluée reste chez toi."},
     {"id": "2026-11-poppers", "date": "2026-11-27", "category": "économie", "title": "💊 Nouveau au shop : le Poppers",

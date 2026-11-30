@@ -157,6 +157,18 @@
   .tab-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#E5484D;margin-left:5px;vertical-align:super;box-shadow:0 0 0 2px var(--bg);}
   .tab-dot[hidden]{display:none;}
   /* missions du jour et série de connexion */
+  /* Calendrier de l'avent (1er → 25 décembre) */
+  .missions-box.advent-box{background:linear-gradient(160deg,#7A0A14,#3B0A10 55%,#0F3D24);color:#FFF6E5;border-color:#FFD54A55;}
+  .missions-box.advent-box h3{color:#FFE9A8;margin:0 0 2px;} .missions-box.advent-box .m-sub{color:#FFE9C9;opacity:.9;}
+  .adv-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:10px 0 6px;}
+  .adv-case{position:relative;aspect-ratio:1;border-radius:10px;border:1px solid #FFD54A44;background:rgba(255,255,255,.07);color:#FFF6E5;font:inherit;font-weight:800;font-size:15px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:2px;cursor:default;min-width:0;}
+  .adv-case small{font-size:9.5px;font-weight:700;line-height:1.1;opacity:.85;text-align:center;overflow:hidden;max-height:2.3em;}
+  .adv-case.locked{opacity:.45;} .adv-case.opened{background:rgba(31,157,85,.28);border-color:#7BE0A866;}
+  .adv-case.ready{cursor:pointer;background:linear-gradient(150deg,#D3202E,#9B0F1A);border-color:#FFD54A;box-shadow:0 0 0 1px #FFD54A55,0 0 12px #FFD54A66;animation:advGlow 1.6s ease-in-out infinite;}
+  .adv-case.today{outline:2px solid #FFD54A;outline-offset:1px;}
+  .adv-case.ready:disabled{opacity:.6;cursor:wait;}
+  @keyframes advGlow{0%,100%{box-shadow:0 0 0 1px #FFD54A55,0 0 8px #FFD54A44;}50%{box-shadow:0 0 0 1px #FFD54Aaa,0 0 16px #FFD54A99;}}
+  @media (prefers-reduced-motion: reduce){.adv-case.ready{animation:none;}}
   .missions-box{max-width:560px;margin:26px auto 0;background:var(--bg-elevated);border:1px solid var(--border);border-radius:16px;padding:16px 16px 14px;box-shadow:var(--shadow);}
   .missions-box[hidden]{display:none;}
   /* Premiers pas (nouveaux comptes) */
@@ -1349,6 +1361,7 @@
       <div class="bonus-packs" id="bonusPacksEl"></div>
       <div class="pass-card" id="passCard" hidden></div>
       <div class="mini-card" id="miniCard" hidden></div>
+      <div class="missions-box advent-box" id="adventBox" hidden></div>
       <div class="missions-box first-steps" id="firstStepsBox" hidden></div>
       <div class="missions-box" id="missionsBox" hidden></div>
     </section>
@@ -2727,7 +2740,7 @@
   })();
 
   // ---------- Numéro de version : « Site » (cette page) et « Serveur » doivent afficher le MÊME numéro ----------
-  const SITE_VERSION = '2026.11.30.2';
+  const SITE_VERSION = '2026.11.30.3';
   (async function showVersions(){
     const el = document.getElementById('siteVersionText'); if (!el) return;
     let srv = null; try { srv = (await (await fetch(API_BASE + '/version')).json()).version; } catch(e) { srv = null; }
@@ -3519,6 +3532,29 @@
     chat: () => openTab('chat'),
     mission: () => { openTab('pack'); byId('missionsBox').scrollIntoView({ behavior: 'smooth', block: 'start' }); },
   };
+  // ---------- Calendrier de l'avent : une case par jour du 1er au 25 décembre, rattrapage des jours passés (advent.py) ----------
+  function renderAdvent(){
+    const box = byId('adventBox'), a = meInfo && meInfo.advent; if (!box) return;
+    if (!a || !a.active) { box.hidden = true; return; }
+    box.innerHTML = '<h3>🎄 Calendrier de l\'avent · ' + a.opened + '/' + a.days + '</h3>' +
+      '<p class="m-sub">Une case par jour jusqu\'au 25 décembre. Une case oubliée peut encore s\'ouvrir plus tard' + (a.complete ? '. 🎅 Calendrier complet : titre « ' + escapeHtml(a.title) + ' » débloqué !' : ' ; ouvre les ' + a.days + ' pour gagner le titre « ' + escapeHtml(a.title) + ' ».') + '</p>' +
+      '<div class="adv-grid">' + a.cases.map(c => '<button type="button" class="adv-case ' + c.state + (c.day === a.day ? ' today' : '') + '" data-day="' + c.day + '"' + (c.state === 'ready' ? '' : ' tabindex="-1"') + ' title="' + escapeHtml(c.state === 'locked' ? 'Case ' + c.day + ' : s\'ouvre le ' + c.day + ' décembre' : 'Case ' + c.day + ' : ' + (c.label || '')) + '">' +
+        (c.state === 'opened' ? '✅<small>' + escapeHtml(c.label || '') + '</small>' : c.state === 'ready' ? '🎁<small>' + c.day + '</small>' : c.day + '<small>🔒</small>') + '</button>').join('') + '</div>' +
+      (a.todo ? '<p class="m-sub" style="margin:0;"><b>' + a.todo + '</b> case' + (a.todo > 1 ? 's' : '') + ' à ouvrir.</p>' : '');
+    box.hidden = false;
+    if (a.todo > 0) { const dot = byId('packsDot'); if (dot) dot.hidden = false; }
+    box.querySelectorAll('.adv-case.ready').forEach(b => b.addEventListener('click', async () => {
+      b.disabled = true;
+      try {
+        const r = await api('/advent/open/' + b.dataset.day, { method: 'POST' });
+        await confirmDialog('🎁 Case ' + r.day + ' du calendrier', '<p style="margin:0;font-size:16px;">Tu reçois <b>' + escapeHtml(r.label) + '</b> !</p>' +
+          (r.pack || r.edition ? '<p class="m-sub" style="margin:8px 0 0;">Ton pack t\'attend dans l\'onglet Packs.</p>' : r.poppers ? '<p class="m-sub" style="margin:8px 0 0;">Utilise-le depuis la fiche d\'une carte fatiguée.</p>' : '') +
+          (r.complete ? '<p style="margin:10px 0 0;">🎅 Calendrier complet : tu débloques le titre <b>« ' + escapeHtml(r.title) + ' »</b> !</p>' : ''), 'Super !', () => { byId('confirmNo').style.display = 'none'; });
+        byId('confirmNo').style.display = '';                    // (fenêtre de cadeau : pas de bouton « Annuler »)
+        await refreshMe(true);
+      } catch(e) { toast(e.message); b.disabled = false; }
+    }));
+  }
   async function loadFirstSteps(){
     const box = byId('firstStepsBox'); if (!box) return;
     let s; try { s = await api('/first-steps'); } catch(e) { box.hidden = true; return; }
@@ -3564,7 +3600,7 @@
     html += '<div class="m-item' + (m.bonus.claimed ? ' claimed' : '') + '"><div class="m-main"><div class="m-label">🎁 Bonus du jour</div><div class="m-meta">Récupère les 3 missions pour gagner ' + escapeHtml(m.bonus.label) + '.</div></div>' +
       (m.bonus.claimed ? '<span class="m-ok">✅</span>' : m.bonus.available ? '<button class="btn-small" type="button" data-claim="bonus">Récupérer</button>' : '') + '</div>';
     box.innerHTML = html; box.hidden = false;
-    document.getElementById('packsDot').hidden = !(m.claimable > 0 || (meInfo && meInfo.pass_todo > 0));
+    document.getElementById('packsDot').hidden = !(m.claimable > 0 || (meInfo && meInfo.pass_todo > 0) || (meInfo && meInfo.advent && meInfo.advent.todo > 0));
     box.querySelectorAll('[data-claim]').forEach(b => b.addEventListener('click', () => claimMissionReward(b.dataset.claim, b.dataset.id, b)));
     box.querySelectorAll('[data-play="mini"]').forEach(b => b.addEventListener('click', openMinigame));
   }
@@ -3627,6 +3663,7 @@
       try { renderUltraBar(); } catch(e) { /* la barre ne doit jamais bloquer /me */ }       // barre « pack ultra » de l'onglet 1v1
       try { renderDivisionBar(); } catch(e) { /* idem */ }                                     // division de saison 1v1
       try { renderGelLine(); } catch(e) { /* idem */ }
+      try { renderAdvent(); } catch(e) { /* idem */ }
       try { renderDraftWeekBanner(); } catch(e) { /* idem */ }
       try { renderOnline(meInfo.online); } catch(e) { /* idem */ }                                          // gel de fatigue (ligne sous la barre)
       document.getElementById('chipCredits').textContent = meInfo.credits;
