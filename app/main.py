@@ -19,7 +19,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
 from .database import Base, engine, get_db, SessionLocal
-from . import game_logic, duel_engine, schemas, schemas_social, weekly, push, schema_upgrades, missions, profiles, challenges, offers, seasons, version, admin_page, welcome, sessions, collection_tools, admin_tools, avatars, cosmetics, chat, swaps, prono, tournament, battlepass, backup, events, auctions, referral, minigame, club, first_steps, shop_cosmetics, motm, card_levels, fatigue, inbox, changelog, ownership, numbered, club_auctions, tactic_trends, player_packs, shop_sounds, draft, duel_stats, features, pantheon, communaute, secret_achievements, dupe_upgrade, fatigue_gel, poppers, rename_player, edition_packs, draft_week, collection_bonus, presence, credit_log, divisions, photo_renames
+from . import game_logic, duel_engine, schemas, schemas_social, weekly, push, schema_upgrades, missions, profiles, challenges, offers, seasons, version, admin_page, welcome, sessions, collection_tools, admin_tools, avatars, cosmetics, chat, swaps, prono, tournament, battlepass, backup, events, auctions, referral, minigame, club, first_steps, shop_cosmetics, motm, card_levels, fatigue, inbox, changelog, ownership, numbered, club_auctions, tactic_trends, player_packs, shop_sounds, draft, duel_stats, features, pantheon, communaute, secret_achievements, dupe_upgrade, fatigue_gel, poppers, all_cards as every_card, rename_player, edition_packs, draft_week, collection_bonus, presence, credit_log, divisions, photo_renames
 from sqlalchemy import or_, func
 from .models import (User, Card, Player, OwnedCard, PackState, Listing, Tier, Match, MatchGoal, MatchAssist,
                      Team, TeamSlot, Duel, MatchProposal, UpcomingMatch, MatchMoment, JobRun, PushSubscription, NotifPref, NotifState, PushOutbox, AppSetting, CardUsage)
@@ -57,6 +57,7 @@ app.include_router(shop_sounds.router)          # son d'ouverture de la semaine 
 app.include_router(collection_bonus.router)    # récompenses secrètes de collection : Prisme et Couronne noire (en essai)
 app.include_router(draft_week.router)          # semaine draft du mois : tirage, annonce, podium (admin)
 app.include_router(rename_player.router)        # admin : renommer une personne du club (fiche, cartes gold, Édition Noire, historique)
+app.include_router(every_card.router)            # admin : comptes qui ont d'office toutes les cartes du jeu
 app.include_router(poppers.router)              # poppers au shop : une personne remise à 100 % de forme (100 crédits, 1 achat par jour)
 app.include_router(fatigue_gel.router)          # gel de fatigue au shop : 5 matchs 1v1 sans fatigue (50 crédits, le prix double à chaque achat du jour)
 app.include_router(features.router)             # fonctions en essai : cachées aux joueurs sauf aux comptes choisis, sorties ensemble
@@ -187,6 +188,11 @@ def pack_tokens_out(user: User) -> dict:
 def me(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     game_logic.regen_user_packs(db, user)
     db.refresh(user.pack_state)
+    try:                                                      # compte « toutes les cartes » (admin) : les cartes sorties depuis la dernière visite
+        if every_card.check_user(db, user):
+            db.commit()
+    except Exception:
+        db.rollback()
     unseen_badges = profiles.safe_unseen(db, user)       # succès gagnés depuis la dernière visite (les crédits sont déjà ajoutés ci-dessous)
     bonus_unseen = collection_bonus.safe_unseen(db, user)    # récompenses secrètes (Prisme, Couronne noire) pas encore révélées
     presence.mark(user, "site")                               # joueurs connectés : /me est appelé toutes les 30 s par une page ouverte
@@ -998,6 +1004,7 @@ def admin_delete_user(payload: schemas.AdminDeleteUserRequest, db: Session = Dep
     db.query(prono.PronoBet).filter_by(user_id=user.id).delete()                          # ses pronostics
     tournament.on_user_deleted(db, user.id)                                               # ses inscriptions au tournoi
     battlepass.on_user_deleted(db, user.id)
+    every_card.on_user_deleted(db, user.id)                                               # retiré de la liste « toutes les cartes »
     auctions.on_user_deleted(db, user.id)                                                 # ses enchères (et ses mises en tête)
     club_auctions.on_user_deleted(db, user.id)                                            # ses gains aux enchères du club (le pseudo reste dans l'historique)
     referral.on_user_deleted(db, user.id)                                                 # son code et ses parrainages
@@ -2240,6 +2247,7 @@ def _background_tick():
     _tick(weekly.check_and_run)             # cartes spéciales du vendredi 17h
     _tick(auctions.tick)                    # fin des enchères
     _tick(club_auctions.tick)               # enchères du club : résultats, lot du jour à 17h00 (à partir de la date de démarrage)
+    _tick(every_card.tick)                   # comptes « toutes les cartes » : chaque nouvelle carte donnée tout de suite
     _tick(motm.tick)                        # fin des votes « homme du match » (24 h)
     _tick(communaute.tick)                  # cartes de la communauté : résultat du vote du jour (20 h)
     _tick(draft.tick)                       # mode draft : parties abandonnées, tours écoulés
