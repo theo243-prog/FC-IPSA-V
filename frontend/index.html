@@ -297,7 +297,7 @@
   .prono-score input,.prono-stake input{font:inherit;font-size:20px;font-weight:800;text-align:center;width:84px;color:var(--text);background:var(--bg-sunk);border:1px solid var(--border);border-radius:10px;padding:8px 4px;} .prono-stake{align-items:center;}
   .prono-res{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 10px;padding:6px 0;border-bottom:1px solid var(--border);font-size:13.5px;} .prono-sub{font-weight:800;margin:12px 0 4px;font-size:14px;}
   /* échanges de cartes */
-  .swap-form{display:grid;gap:8px;margin:8px 0 12px;} .swap-form select{font:inherit;color:var(--text);background:var(--bg-sunk);border:1px solid var(--border);border-radius:10px;padding:9px 10px;min-width:0;width:100%;}
+  .swap-form{display:grid;gap:8px;margin:8px 0 12px;} .swap-form select,.swap-form input{font:inherit;color:var(--text);background:var(--bg-sunk);border:1px solid var(--border);border-radius:10px;padding:9px 10px;min-width:0;width:100%;}
   .swap-form label{font-size:12.5px;font-weight:700;display:grid;gap:4px;} .swap-row{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);font-size:13.5px;}
   .swap-row .swap-btns{display:flex;gap:6px;} .cos-prev{display:flex;justify-content:center;margin:4px 0 14px;} .cos-prev .profile-avatar{width:84px;height:84px;font-size:44px;} .cos-sel{display:grid;gap:4px;margin:0 0 10px;font-size:13px;font-weight:700;}
   .cos-sel select{font:inherit;color:var(--text);background:var(--bg-sunk);border:1px solid var(--border);border-radius:10px;padding:9px 10px;width:100%;min-width:0;}
@@ -1414,7 +1414,7 @@
       </div>
       <div class="panel-box" id="swapsBox">
         <h2>🔁 Échanges de cartes</h2>
-        <p class="duel-hint">Échange une de tes cartes contre une carte d'un autre joueur, sans crédits. <b>Toutes les cartes</b> s'échangent, même ton seul exemplaire (il quitte alors ta collection, avec son niveau). Un doublon part en copie normale : ta carte évoluée reste chez toi. Les trophées et les cartes numérotées ne s'échangent pas. Une proposition reste ouverte 7 jours.</p>
+        <p class="duel-hint">Échange une de tes cartes contre une carte d'un autre joueur, sans crédits. <b>Toutes les cartes</b> s'échangent, même ton seul exemplaire (il quitte alors ta collection, avec son niveau). Un doublon part en copie normale : ta carte évoluée reste chez toi. Tu peux en échanger <b>plusieurs exemplaires d'un coup</b> (ex. 5 de l'une contre 5 de l'autre). Les trophées et les cartes numérotées ne s'échangent pas. Une proposition reste ouverte 7 jours.</p>
         <div id="swapsEl"></div>
       </div>
       <div class="panel-box trade-box" id="tradeHistoryBox">
@@ -2727,7 +2727,7 @@
   })();
 
   // ---------- Numéro de version : « Site » (cette page) et « Serveur » doivent afficher le MÊME numéro ----------
-  const SITE_VERSION = '2026.11.30.1';
+  const SITE_VERSION = '2026.11.30.2';
   (async function showVersions(){
     const el = document.getElementById('siteVersionText'); if (!el) return;
     let srv = null; try { srv = (await (await fetch(API_BASE + '/version')).json()).version; } catch(e) { srv = null; }
@@ -3227,38 +3227,49 @@
       if (!myCollection.length) await loadCollection();
       const [sw, lb] = await Promise.all([api('/swaps'), fetch(API_BASE + '/leaderboard').then(r => r.json())]);
       const mineDup = azCards(myCollection.filter(c => c.quantity > 0 && c.tier !== 'saison' && c.tier !== 'numerotee'));      // toutes mes cartes échangeables (dernier exemplaire compris)
-      const lastWarn = c => c && c.quantity === 1 ? '<p class="confirm-warn" style="margin:10px 0 0;">⚠️ <b>C\'est ton seul exemplaire de ' + nm(c) + '</b> : il quittera ta collection' + (c.level ? ' avec son niveau ' + c.level : '') + '. S\'il est dans une équipe enregistrée (défi 1v1, tournoi), elle ne sera plus valable.</p>' : '';
+      const lastWarn = (c, n) => c && c.quantity <= (n || 1) ? '<p class="confirm-warn" style="margin:10px 0 0;">⚠️ <b>' + (c.quantity === 1 ? 'C\'est ton seul exemplaire de ' : 'Ce sont tous tes exemplaires de ') + nm(c) + '</b> : la carte quittera ta collection' + (c.level ? ' avec son niveau ' + c.level : '') + '. Si elle est dans une équipe enregistrée (défi 1v1, tournoi), celle-ci ne sera plus valable.</p>' : '';
+      const qn = n => n > 1 ? '<b>' + n + '×</b> ' : '';
       const nm = c => escapeHtml(c.display_name || c.player_name) + ' <small style="color:var(--text-muted);">(' + escapeHtml(tierLabel(c.tier)) + ')</small>';
       const players = lb.filter(r => r.pseudo !== meInfo.pseudo).sort(azBy('pseudo')).map(r => '<option value="' + escapeHtml(r.pseudo) + '">' + escapeHtml(r.pseudo) + '</option>').join('');
       const form = mineDup.length ? '<div class="swap-form"><label>Avec quel joueur ?<select id="swTo"><option value="">— choisis un joueur —</option>' + players + '</select></label>' +
         '<label>Je donne<select id="swGive">' + mineDup.map(c => '<option value="' + c.id + '">' + escapeHtml(cardDisplayName(c)) + ' (' + escapeHtml(tierLabel(c.tier)) + ') ×' + c.quantity + (c.quantity === 1 ? ' · seul exemplaire' : '') + '</option>').join('') + '</select></label>' +
+        '<label>Combien j\'en donne<input type="number" id="swGiveQty" min="1" value="1" inputmode="numeric"></label>' +
         '<label>Je demande<select id="swWant" disabled><option value="">— choisis d\'abord un joueur —</option></select></label>' +
+        '<label>Combien j\'en demande<input type="number" id="swWantQty" min="1" value="1" inputmode="numeric" disabled></label>' +
         '<button class="btn-primary" type="button" id="swGo" disabled>Proposer l\'échange</button></div>' : '<div class="empty-state">Tu n\'as pas encore de carte à échanger : ouvre des packs !</div>';
-      const row = (s, btns) => '<div class="swap-row"><span><b>' + pseudoLink(s.from) + '</b> donne ' + (s.give ? nm(s.give) : '?') + ' contre ' + (s.want ? nm(s.want) : '?') + (btns ? '' : ' à <b>' + pseudoLink(s.to) + '</b>') + '</span>' + (btns ? '<span class="swap-btns">' + btns + '</span>' : '') + '</div>';
+      const row = (s, btns) => '<div class="swap-row"><span><b>' + pseudoLink(s.from) + '</b> donne ' + qn(s.give_qty) + (s.give ? nm(s.give) : '?') + ' contre ' + qn(s.want_qty) + (s.want ? nm(s.want) : '?') + (btns ? '' : ' à <b>' + pseudoLink(s.to) + '</b>') + '</span>' + (btns ? '<span class="swap-btns">' + btns + '</span>' : '') + '</div>';
       root.innerHTML = form +
         '<div class="prono-sub">Propositions reçues</div>' + (sw.incoming.length ? sw.incoming.map(s => row(s, '<button class="btn-small swap-acc" data-id="' + s.id + '">Accepter</button><button class="btn-small ghost swap-dec" data-id="' + s.id + '">Refuser</button>')).join('') : '<div class="empty-state">Aucune proposition reçue.</div>') +
         '<div class="prono-sub">Mes propositions envoyées</div>' + (sw.outgoing.length ? sw.outgoing.map(s => row(s, '<button class="btn-small ghost swap-cancel" data-id="' + s.id + '">Annuler</button>').replace('</b> donne', '</b> donne (à ' + pseudoLink(s.to) + ')')).join('') : '<div class="empty-state">Aucune proposition en attente.</div>') +
-        '<div class="prono-sub">Derniers échanges du club</div>' + (sw.recent.length ? sw.recent.map(s => '<div class="swap-row"><span>🔁 <b>' + pseudoLink(s.from) + '</b> ⇄ <b>' + pseudoLink(s.to) + '</b> : ' + (s.give ? nm(s.give) : '?') + ' contre ' + (s.want ? nm(s.want) : '?') + '</span></div>').join('') : '<div class="empty-state">Aucun échange pour le moment.</div>');
+        '<div class="prono-sub">Derniers échanges du club</div>' + (sw.recent.length ? sw.recent.map(s => '<div class="swap-row"><span>🔁 <b>' + pseudoLink(s.from) + '</b> ⇄ <b>' + pseudoLink(s.to) + '</b> : ' + qn(s.give_qty) + (s.give ? nm(s.give) : '?') + ' contre ' + qn(s.want_qty) + (s.want ? nm(s.want) : '?') + '</span></div>').join('') : '<div class="empty-state">Aucun échange pour le moment.</div>');
       const toSel = root.querySelector('#swTo'), want = root.querySelector('#swWant'), go = root.querySelector('#swGo');
+      const giveSel = root.querySelector('#swGive'), giveQty = root.querySelector('#swGiveQty'), wantQty = root.querySelector('#swWantQty');
+      let theirCards = [];
+      const clampQty = (inp, max) => { inp.max = String(max || 1); const v = Math.max(1, Math.min(max || 1, parseInt(inp.value, 10) || 1)); inp.value = String(v); return v; };      // entre 1 et le nombre d'exemplaires
+      const syncGive = () => { const g = mineDup.find(c => c.id === giveSel.value); clampQty(giveQty, g ? g.quantity : 1); };
+      const syncWant = () => { const w = theirCards.find(c => c.id === want.value); clampQty(wantQty, w ? w.quantity : 1); };
       if (toSel) {
+        syncGive(); giveSel.addEventListener('change', syncGive); giveQty.addEventListener('change', syncGive);
+        want.addEventListener('change', syncWant); wantQty.addEventListener('change', syncWant);
         toSel.addEventListener('change', async () => {
-          go.disabled = true; want.disabled = true;
+          go.disabled = true; want.disabled = true; wantQty.disabled = true; theirCards = [];
           if (!toSel.value) { want.innerHTML = '<option value="">— choisis d\'abord un joueur —</option>'; return; }
           try {
             const d = await api('/swaps/cards/' + encodeURIComponent(toSel.value));
             want.innerHTML = d.length ? azCards(d.map(c => Object.assign({}, c, { player_name: c.display_name || c.player_name }))).map(c => '<option value="' + c.id + '">' + escapeHtml(c.display_name || c.player_name) + ' (' + escapeHtml(tierLabel(c.tier)) + ') ×' + c.quantity + '</option>').join('') : '<option value="">' + escapeHtml(toSel.value) + ' n\'a aucune carte à échanger</option>';
-            want.disabled = !d.length; go.disabled = !d.length;
+            theirCards = d; want.disabled = !d.length; wantQty.disabled = !d.length; go.disabled = !d.length; syncWant();
           } catch(e) { toast(e.message); }
         });
         go.addEventListener('click', async () => {
-          const g = mineDup.find(c => c.id === root.querySelector('#swGive').value);
-          if (g && g.quantity === 1 && !(await confirmDialog('Donner ton seul exemplaire ?', '<p style="margin:0;">Tu proposes <b>' + nm(g) + '</b> à <b>' + escapeHtml(toSel.value) + '</b>.</p>' + lastWarn(g), 'Proposer'))) return;
-          try { await api('/swaps', { method: 'POST', body: JSON.stringify({ to: toSel.value, give_card_id: root.querySelector('#swGive').value, want_card_id: want.value }) }); toast('Proposition envoyée 🔁'); loadSwaps(); } catch(e) { toast(e.message); }
+          const g = mineDup.find(c => c.id === giveSel.value), w = theirCards.find(c => c.id === want.value);
+          const gq = clampQty(giveQty, g ? g.quantity : 1), wq = clampQty(wantQty, w ? w.quantity : 1);
+          if (g && g.quantity <= gq && !(await confirmDialog(g.quantity === 1 ? 'Donner ton seul exemplaire ?' : 'Donner tous tes exemplaires ?', '<p style="margin:0;">Tu proposes ' + qn(gq) + '<b>' + nm(g) + '</b> contre ' + qn(wq) + (w ? '<b>' + nm(w) + '</b>' : '') + ' à <b>' + escapeHtml(toSel.value) + '</b>.</p>' + lastWarn(g, gq), 'Proposer'))) return;
+          try { await api('/swaps', { method: 'POST', body: JSON.stringify({ to: toSel.value, give_card_id: giveSel.value, want_card_id: want.value, give_qty: gq, want_qty: wq }) }); toast('Proposition envoyée 🔁'); loadSwaps(); } catch(e) { toast(e.message); }
         });
       }
       root.querySelectorAll('.swap-acc').forEach(b => b.addEventListener('click', async () => {
         const s = sw.incoming.find(x => x.id === b.dataset.id);
-        if (!(await confirmDialog('Accepter l\'échange ?', '<p style="margin:0;">Tu donnes <b>' + nm(s.want) + '</b> et tu reçois <b>' + nm(s.give) + '</b> de la part de <b>' + escapeHtml(s.from) + '</b>. C\'est définitif.</p>' + (s.want ? lastWarn(myCollection.find(c => c.id === s.want.id)) : ''), 'Accepter'))) return;
+        if (!(await confirmDialog('Accepter l\'échange ?', '<p style="margin:0;">Tu donnes ' + qn(s.want_qty) + '<b>' + nm(s.want) + '</b> et tu reçois ' + qn(s.give_qty) + '<b>' + nm(s.give) + '</b> de la part de <b>' + escapeHtml(s.from) + '</b>. C\'est définitif.</p>' + (s.want ? lastWarn(myCollection.find(c => c.id === s.want.id), s.want_qty) : ''), 'Accepter'))) return;
         try { await api('/swaps/' + b.dataset.id + '/accept', { method: 'POST' }); toast('Échange réalisé 🔁'); await loadCollection(); loadSwaps(); } catch(e) { toast(e.message); loadSwaps(); }
       }));
       root.querySelectorAll('.swap-dec').forEach(b => b.addEventListener('click', async () => { try { await api('/swaps/' + b.dataset.id + '/decline', { method: 'POST' }); loadSwaps(); } catch(e) { toast(e.message); } }));

@@ -8,6 +8,8 @@ Ces textes sont publics : rien d'interne ni de réservé à l'administration.
 """
 
 ENTRIES = [
+    {"id": "2026-11-echange-quantites", "date": "2026-11-30", "category": "économie", "title": "🔁 Échanges : plusieurs cartes d'un coup",
+     "text": "Tu peux maintenant échanger plusieurs exemplaires en une seule proposition, par exemple 5 cartes de l'un contre 5 cartes de l'autre. Choisis simplement le nombre de chaque côté. Si tu donnes tous tes exemplaires d'une carte, elle part avec son niveau ; sinon, ta carte évoluée reste chez toi."},
     {"id": "2026-11-poppers", "date": "2026-11-27", "category": "économie", "title": "💊 Nouveau au shop : le Poppers",
      "text": "Un de tes joueurs est fatigué ? Le Poppers le remet à 100 % de forme tout de suite, sur toutes ses cartes. Il coûte 100 crédits, un seul achat par jour. Il se garde dans ta réserve : utilise-le quand tu veux depuis la fiche d'une carte fatiguée de ta collection."},
     {"id": "2026-11-echange-libre", "date": "2026-11-26", "category": "économie", "title": "🔁 Échanges : toutes tes cartes",

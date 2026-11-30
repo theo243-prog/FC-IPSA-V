@@ -13,6 +13,8 @@ NEW_TIER_VALUES = ["halloween", "noel", "saison", "ed1", "ed2", "ed3", "ed4", "e
 
 # (table, colonne, type SQL)
 NEW_COLUMNS = [
+    ("card_swaps", "give_qty", "INTEGER"),    # échange : exemplaires donnés (vide = 1)
+    ("card_swaps", "want_qty", "INTEGER"),    # échange : exemplaires demandés (vide = 1)
     ("cards", "photo_size", "VARCHAR"),       # taille de la photo sur la carte (vide = classique, « maxi » = toute la carte)
     ("players", "proposed_by", "VARCHAR"),   # carte de la communauté : pseudo de l'auteur de la proposition
     ("match_proposals", "referee_bid", "INTEGER NOT NULL DEFAULT 0"),      # enveloppe secrète pour l'arbitre (1v1)
