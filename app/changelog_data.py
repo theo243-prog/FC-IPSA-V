@@ -8,6 +8,8 @@ Ces textes sont publics : rien d'interne ni de réservé à l'administration.
 """
 
 ENTRIES = [
+    {"id": "2026-12-titres-podium", "date": "2026-12-01", "category": "autre", "title": "🥇 Titres du podium en or, argent et bronze",
+     "text": "Les titres « Vainqueur de saison », « Deuxième de la saison » et « Troisième de la saison » brillent désormais en or, en argent et en bronze, dans le chat, le classement et sur ton profil. De quoi se faire remarquer !"},
     {"id": "2026-12-calendrier-avent", "date": "2026-11-30", "category": "autre", "title": "🎄 Le calendrier de l'avent est arrivé !",
      "text": "Du 1er au 25 décembre, une case à ouvrir chaque jour dans l'onglet Packs : crédits, packs, Poppers, gels de fatigue… Le 24, un pack d'édition limitée Noël, et le 25 un pack ultra. Tu as oublié un jour ? Pas de panique, les cases passées restent à ouvrir jusqu'au 25. Ouvre les 25 pour gagner le titre « Lutin du club » !"},
     {"id": "2026-11-echange-quantites", "date": "2026-11-30", "category": "économie", "title": "🔁 Échanges : plusieurs cartes d'un coup",

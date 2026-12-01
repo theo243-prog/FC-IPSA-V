@@ -298,7 +298,14 @@
   .chat-msg{display:flex;gap:8px;align-items:flex-start;} .chat-msg .av{width:32px;height:32px;margin-top:2px;margin-right:0;}
   .chat-bubble{background:var(--bg-sunk);border-radius:4px 14px 14px 14px;padding:6px 10px;min-width:0;max-width:calc(100% - 44px);} .chat-msg.mine .chat-bubble{background:rgba(155,89,182,.16);}
   .chat-head{font-size:12px;color:var(--text-muted);display:flex;flex-wrap:wrap;gap:4px;align-items:center;} .chat-head .pseudo-link{background:none;border:none;font:inherit;font-weight:800;color:var(--text);cursor:pointer;padding:0;}
-  .chat-title{font-size:10.5px;font-weight:800;color:var(--accent);} .chat-time{font-size:11px;color:var(--text-muted);opacity:.8;}
+  .chat-title{font-size:10.5px;font-weight:800;color:var(--accent);}
+  /* Titres du podium de saison 1v1 : or, argent, bronze, avec un reflet qui passe (titleCls) */
+  .t-medal{background-size:260% 100% !important;-webkit-background-clip:text !important;background-clip:text !important;color:transparent !important;-webkit-text-fill-color:transparent;text-shadow:none !important;animation:titleShine 3.2s linear infinite;filter:drop-shadow(0 0 1px rgba(0,0,0,.35));}
+  .t-gold{background-image:linear-gradient(100deg,#A97400 0%,#E9B308 30%,#FFF6C8 48%,#FFD54A 55%,#B8860B 75%,#A97400 100%);}
+  .t-silver{background-image:linear-gradient(100deg,#5B6570 0%,#97A2AE 30%,#F4F7FA 48%,#BFC8D1 55%,#7A8591 75%,#5B6570 100%);}
+  .t-bronze{background-image:linear-gradient(100deg,#7A3E14 0%,#B8682E 30%,#FFD9B5 48%,#D98B4E 55%,#8C4A1E 75%,#7A3E14 100%);}
+  @keyframes titleShine{from{background-position:130% 0;}to{background-position:-130% 0;}}
+  @media (prefers-reduced-motion: reduce){.t-medal{animation:none;background-position:50% 0;}} .chat-time{font-size:11px;color:var(--text-muted);opacity:.8;}
   .chat-del{background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:11px;padding:0 2px;} .chat-text{font-size:14.5px;line-height:1.35;overflow-wrap:anywhere;white-space:pre-wrap;}
   .chat-event{align-self:center;text-align:center;font-size:13px;background:rgba(233,196,106,.18);border:1px solid rgba(233,196,106,.45);border-radius:12px;padding:5px 12px;max-width:94%;overflow-wrap:anywhere;}
   .chat-day{align-self:center;font-size:11.5px;font-weight:700;color:var(--text-muted);background:var(--bg-sunk);border-radius:999px;padding:2px 10px;margin:4px 0;}
@@ -2388,6 +2395,11 @@
       openPlayerDetail(card.player_name, card.tier, myCollection.find(c => c.id === card.id) || card);
     } catch(err) { toast(err.message); b.disabled = false; }
   });
+  // Titres du podium de saison 1v1 (cartes trophées rangs 1 à 3 : « Vainqueur de saison (mois) »…) : couleur or / argent / bronze
+  function titleCls(t){
+    t = String(t || '');
+    return /^Vainqueur de saison \(/.test(t) ? ' t-medal t-gold' : /^Deuxième de la saison \(/.test(t) ? ' t-medal t-silver' : /^Troisième de la saison \(/.test(t) ? ' t-medal t-bronze' : '';
+  }
   function statBox(num, label){
     return '<div class="stat-box"><div class="num">' + num + '</div><div class="lab">' + escapeHtml(label) + '</div></div>';
   }
@@ -2675,7 +2687,7 @@
     const tiersHTML = p.tiers.map(t => '<div class="tb"><span class="tb-name">' + escapeHtml(tierLabel(t.tier)) + '</span><span class="tb-bar"><i style="width:' + Math.round(100 * t.owned / t.total) + '%;background:' + (TIER_COLORS[t.tier] || '#999') + '"></i></span><span class="tb-n">' + t.owned + '/' + t.total + '</span></div>').join('');
     const achievementsHTML = mine && badges ? '<div class="badge-grid">' + badges.map(b => badgeTileHTML(b, true)).join('') + '</div>'
       : (p.badges.top.length ? '<div class="badge-grid">' + p.badges.top.map(b => badgeTileHTML(b, false)).join('') + '</div>' : '<p class="muted">Aucun succès pour l\'instant.</p>');
-    const bnr = passItem(p.banner); body.innerHTML = '<div class="profile-head' + (bnr ? ' has-banner' + (bnr.style.holo ? ' banner-holo' : '') : '') + '"' + (bnr ? ' style="background:' + bnr.style.bg + ';"' : '') + '>' + (bnr ? '<div class="banner-deco" aria-hidden="true">' + bnr.style.emoji.repeat(6) + '</div>' : '') + '<div class="profile-avatar' + (p.frame ? ' fr-' + p.frame : '') + '" id="profAvatar">' + (p.avatar ? '<img alt="Photo de ' + escapeHtml(p.pseudo) + '" src="' + API_BASE + '/users/' + encodeURIComponent(p.pseudo) + '/avatar?v=' + p.avatar + '">' : escapeHtml(p.pseudo.charAt(0).toUpperCase())) + (mine ? '<button type="button" class="profile-avatar-btn" id="profAvatarBtn" title="' + (p.avatar ? 'Changer ma photo' : 'Ajouter une photo') + '" aria-label="' + (p.avatar ? 'Changer ma photo' : 'Ajouter une photo') + '">📷</button>' : '') + '</div><div><div class="profile-pseudo' + ncClass(p.name_color) + '" style="font-weight:800;font-size:17px;">' + badgeHTML(p.badge) + escapeHtml(p.pseudo) + starsHTML(p.stars) + '</div>' + (p.title ? '<div class="profile-title">' + escapeHtml(p.title) + '</div>' : '') + '<div class="profile-meta">' + since +
+    const bnr = passItem(p.banner); body.innerHTML = '<div class="profile-head' + (bnr ? ' has-banner' + (bnr.style.holo ? ' banner-holo' : '') : '') + '"' + (bnr ? ' style="background:' + bnr.style.bg + ';"' : '') + '>' + (bnr ? '<div class="banner-deco" aria-hidden="true">' + bnr.style.emoji.repeat(6) + '</div>' : '') + '<div class="profile-avatar' + (p.frame ? ' fr-' + p.frame : '') + '" id="profAvatar">' + (p.avatar ? '<img alt="Photo de ' + escapeHtml(p.pseudo) + '" src="' + API_BASE + '/users/' + encodeURIComponent(p.pseudo) + '/avatar?v=' + p.avatar + '">' : escapeHtml(p.pseudo.charAt(0).toUpperCase())) + (mine ? '<button type="button" class="profile-avatar-btn" id="profAvatarBtn" title="' + (p.avatar ? 'Changer ma photo' : 'Ajouter une photo') + '" aria-label="' + (p.avatar ? 'Changer ma photo' : 'Ajouter une photo') + '">📷</button>' : '') + '</div><div><div class="profile-pseudo' + ncClass(p.name_color) + '" style="font-weight:800;font-size:17px;">' + badgeHTML(p.badge) + escapeHtml(p.pseudo) + starsHTML(p.stars) + '</div>' + (p.title ? '<div class="profile-title' + titleCls(p.title) + '">' + escapeHtml(p.title) + '</div>' : '') + '<div class="profile-meta">' + since +
       (p.rank ? '<br>Classement : n°' + p.rank + ' sur ' + p.players_ranked : '') + '</div></div></div>' +
       '<div class="profile-tiles"><div class="profile-tile"><b>' + String(p.completion_pct).replace('.', ',') + ' %</b><span>collection (' + p.cards_owned + '/' + p.cards_total + ')' + (p.game_completion_pct != null ? '<br>jeu complété à ' + String(p.game_completion_pct).replace('.', ',') + ' %' : '') + '</span></div>' +
       '<div class="profile-tile"><b>' + d.played + '</b><span>matchs 1v1' + (d.played ? ' · ' + d.won + 'V ' + d.drawn + 'N ' + d.lost + 'D' : '') + '</span></div>' +
@@ -2740,7 +2752,7 @@
   })();
 
   // ---------- Numéro de version : « Site » (cette page) et « Serveur » doivent afficher le MÊME numéro ----------
-  const SITE_VERSION = '2026.12.01.1';
+  const SITE_VERSION = '2026.12.01.2';
   (async function showVersions(){
     const el = document.getElementById('siteVersionText'); if (!el) return;
     let srv = null; try { srv = (await (await fetch(API_BASE + '/version')).json()).version; } catch(e) { srv = null; }
@@ -3049,7 +3061,7 @@
       if (m.kind === 'event') { row.className = 'chat-event'; row.innerHTML = escapeHtml(m.text) + ' <span class="chat-time">' + time + '</span>'; }
       else {
         row.className = 'chat-msg' + (m.mine ? ' mine' : '');
-        row.innerHTML = avatarHTML(m.pseudo, m.avatar, m.frame) + '<div class="chat-bubble"><div class="chat-head"><button type="button" class="pseudo-link' + ncClass(m.name_color) + '">' + badgeHTML(m.badge) + escapeHtml(m.pseudo) + '</button>' + (m.title ? '<span class="chat-title">' + escapeHtml(m.title) + '</span>' : '') + '<span class="chat-time">' + time + '</span>' + (m.mine ? '<button type="button" class="chat-del" title="Supprimer mon message" aria-label="Supprimer mon message">✕</button>' : '') + '</div><div class="chat-text">' + escapeHtml(m.text) + '</div></div>';
+        row.innerHTML = avatarHTML(m.pseudo, m.avatar, m.frame) + '<div class="chat-bubble"><div class="chat-head"><button type="button" class="pseudo-link' + ncClass(m.name_color) + '">' + badgeHTML(m.badge) + escapeHtml(m.pseudo) + '</button>' + (m.title ? '<span class="chat-title' + titleCls(m.title) + '">' + escapeHtml(m.title) + '</span>' : '') + '<span class="chat-time">' + time + '</span>' + (m.mine ? '<button type="button" class="chat-del" title="Supprimer mon message" aria-label="Supprimer mon message">✕</button>' : '') + '</div><div class="chat-text">' + escapeHtml(m.text) + '</div></div>';
         row.querySelector('.pseudo-link').addEventListener('click', () => openProfile(m.pseudo));
         const del = row.querySelector('.chat-del'); if (del) del.addEventListener('click', async () => { try { await api('/chat/' + m.id, { method: 'DELETE' }); row.remove(); } catch(e) { toast(e.message); } });
       }
@@ -4978,7 +4990,7 @@
         const mine = r.pseudo === myPseudo, bnr = passItem(r.banner);          // bannière choisie (Pass ou shop) : derrière le nom
         const bnrAttr = bnr ? ' has-banner' + (bnr.style.holo ? ' banner-holo' : '') + '" style="background:' + bnr.style.bg + ';' : '';
         html += '<tr class="' + (mine ? 'me' : '') + '"><td><span class="rank-num">#' + (i+1) + '</span></td>' +
-          '<td><div class="lb-name' + bnrAttr + '">' + (bnr ? '<span class="banner-deco" aria-hidden="true">' + bnr.style.emoji.repeat(3) + '</span>' : '') + avatarHTML(r.pseudo, r.avatar, r.frame) + '<span class="lb-who"><button class="pseudo-link' + ncClass(r.name_color) + '" data-pseudo="' + escapeHtml(r.pseudo) + '">' + badgeHTML(r.badge) + escapeHtml(r.pseudo) + (mine ? ' (toi)' : '') + '</button>' + starsHTML(r.stars) + (r.title ? '<small class="lb-title">' + escapeHtml(r.title) + '</small>' : '') + '</span></div></td>' +
+          '<td><div class="lb-name' + bnrAttr + '">' + (bnr ? '<span class="banner-deco" aria-hidden="true">' + bnr.style.emoji.repeat(3) + '</span>' : '') + avatarHTML(r.pseudo, r.avatar, r.frame) + '<span class="lb-who"><button class="pseudo-link' + ncClass(r.name_color) + '" data-pseudo="' + escapeHtml(r.pseudo) + '">' + badgeHTML(r.badge) + escapeHtml(r.pseudo) + (mine ? ' (toi)' : '') + '</button>' + starsHTML(r.stars) + (r.title ? '<small class="lb-title' + titleCls(r.title) + '">' + escapeHtml(r.title) + '</small>' : '') + '</span></div></td>' +
           '<td>' + r.completion_pct + '%</td><td>' + (r.game_completion_pct != null ? r.game_completion_pct : 0) + '%</td><td title="Niveaux de succès validés">' + (r.achievements || 0) + '/' + (r.achievements_total || 47) + '</td><td>' + r.credits + '</td></tr>';
       });
       html += '</tbody></table><p class="duel-hint" style="margin-top:10px;">À égalité de collection, ce sont les succès validés qui départagent (puis les crédits). Pour ajouter ta photo : touche ton pseudo, puis 📷.</p>';
