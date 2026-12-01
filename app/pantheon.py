@@ -67,25 +67,37 @@ def club_legends(db: Session) -> dict:
             "biggest_win": {"opponent": best.opponent, "score_us": best.score_us, "score_them": best.score_them, "date": best.date.date().isoformat()} if best else None}
 
 
-def _record(rid, label, value, holder, detail=None, date=None):
-    return {"id": rid, "label": label, "value": value, "holder": holder, "detail": detail, "date": date}
+def _record(rid, label, value, holders, detail=None, date=None, shared_detail=None):
+    """Un record. `holders` : TOUS les pseudos à égalité pour la 1re place (branche titres-notifs-saisons, 01/12/2026, demandé par Théo ;
+    avant, l'ordre alphabétique ou le premier à l'avoir atteint départageait). Plusieurs détenteurs : `holder` les réunit (ordre
+    alphabétique), `tied` est vrai, et le détail propre à un seul joueur (adversaire, date) est remplacé par `shared_detail`."""
+    hs = sorted(set([holders] if isinstance(holders, str) else holders), key=str.lower)
+    if len(hs) > 1:
+        detail, date = shared_detail, None
+    return {"id": rid, "label": label, "value": value, "holder": ", ".join(hs), "holders": hs, "tied": len(hs) > 1, "detail": detail, "date": date}
+
+
+def _best(items, score):
+    """Les éléments qui ont le meilleur score (dans l'ordre d'origine) ; [] si aucun."""
+    if not items:
+        return []
+    top = max(score(i) for i in items)
+    return [i for i in items if score(i) == top]
 
 
 def game_records(db: Session) -> list:
     real = _real_users(db)
     out = []
+    P = lambda uid: real[uid].pseudo
     duels = [d for d in db.query(Duel).order_by(Duel.created_at, Duel.id).all() if d.challenger_id in real and d.defender_id in real]
     # plus large victoire 1v1
-    big = None
-    for d in duels:
-        diff = abs(d.score_challenger - d.score_defender)
-        if diff and (big is None or (diff, max(d.score_challenger, d.score_defender)) > big[0]):
-            big = ((diff, max(d.score_challenger, d.score_defender)), d)
-    if big:
-        d = big[1]; win_c = d.score_challenger > d.score_defender
-        w, l = (real[d.challenger_id], real[d.defender_id]) if win_c else (real[d.defender_id], real[d.challenger_id])
-        sw, sl = (d.score_challenger, d.score_defender) if win_c else (d.score_defender, d.score_challenger)
-        out.append(_record("biggest_1v1", "Plus large victoire en 1v1", "%d-%d" % (sw, sl), w.pseudo, "contre " + l.pseudo, d.created_at.date().isoformat()))
+    wins_list = [d for d in duels if d.score_challenger != d.score_defender]
+    tied = _best(wins_list, lambda d: (abs(d.score_challenger - d.score_defender), max(d.score_challenger, d.score_defender)))
+    if tied:
+        winner = lambda d: (d.challenger_id, d.defender_id) if d.score_challenger > d.score_defender else (d.defender_id, d.challenger_id)
+        d = tied[0]; w, l = winner(d)
+        sw, sl = max(d.score_challenger, d.score_defender), min(d.score_challenger, d.score_defender)
+        out.append(_record("biggest_1v1", "Plus large victoire en 1v1", "%d-%d" % (sw, sl), [P(winner(x)[0]) for x in tied], "contre " + P(l), d.created_at.date().isoformat()))
     # plus longue série de victoires et plus de matchs
     run, best_run, played = {}, {}, {}
     for d in duels:
@@ -94,31 +106,34 @@ def game_records(db: Session) -> list:
             run[uid] = run.get(uid, 0) + 1 if mine > theirs else 0
             if run[uid] > best_run.get(uid, (0, None))[0]:
                 best_run[uid] = (run[uid], d.created_at)
-    if best_run:
-        uid, (n, when) = max(best_run.items(), key=lambda kv: (kv[1][0], -kv[1][1].timestamp()))
-        out.append(_record("streak_1v1", "Plus longue série de victoires en 1v1", "%d victoires" % n, real[uid].pseudo, None, when.date().isoformat()))
-    if played:
-        uid, n = min(played.items(), key=lambda kv: (-kv[1], real[kv[0]].pseudo.lower()))      # égalité : ordre alphabétique
-        out.append(_record("matches_1v1", "Le plus de matchs 1v1 joués", "%d matchs" % n, real[uid].pseudo))
+    tied = sorted(_best(list(best_run.items()), lambda kv: kv[1][0]), key=lambda kv: kv[1][1])
+    if tied:
+        n, when = tied[0][1]
+        out.append(_record("streak_1v1", "Plus longue série de victoires en 1v1", "%d victoires" % n, [P(u) for u, _ in tied], None, when.date().isoformat()))
+    tied = _best(list(played.items()), lambda kv: kv[1])
+    if tied:
+        out.append(_record("matches_1v1", "Le plus de matchs 1v1 joués", "%d matchs" % tied[0][1], [P(u) for u, _ in tied]))
     month = lambda d: seasons.key_of(game_logic.today_paris(d.created_at))
     de = lambda lbl: ("d'" if lbl[0] in "aeiou" else "de ") + lbl
     # le plus de buts marqués par une équipe dans un match 1v1
-    top = None
-    for d in duels:
-        for uid, mine, theirs, oid in ((d.challenger_id, d.score_challenger, d.score_defender, d.defender_id), (d.defender_id, d.score_defender, d.score_challenger, d.challenger_id)):
-            if mine > 0 and (top is None or mine > top[0]):
-                top = (mine, theirs, uid, oid, d.created_at)
-    if top:
-        out.append(_record("goals_match", "Le plus de buts dans un match 1v1", "%d buts" % top[0], real[top[2]].pseudo, "%d-%d contre %s" % (top[0], top[1], real[top[3]].pseudo), top[4].date().isoformat()))
+    goals = [(mine, theirs, uid, oid, d.created_at) for d in duels
+             for uid, mine, theirs, oid in ((d.challenger_id, d.score_challenger, d.score_defender, d.defender_id), (d.defender_id, d.score_defender, d.score_challenger, d.challenger_id)) if mine > 0]
+    tied = _best(goals, lambda g: g[0])
+    if tied:
+        top = tied[0]
+        out.append(_record("goals_match", "Le plus de buts dans un match 1v1", "%d buts" % top[0], [P(g[2]) for g in tied], "%d-%d contre %s" % (top[0], top[1], P(top[3])), top[4].date().isoformat()))
     # le plus de victoires dans une seule saison
     wins = {}
     for d in duels:
         if d.score_challenger != d.score_defender:
             w = d.challenger_id if d.score_challenger > d.score_defender else d.defender_id
             wins[(w, month(d))] = wins.get((w, month(d)), 0) + 1
-    if wins:
-        (uid, key), n = min(wins.items(), key=lambda kv: (-kv[1], kv[0][1], real[kv[0][0]].pseudo.lower()))     # égalité : la saison la plus ancienne
-        out.append(_record("wins_season", "Le plus de victoires dans une saison", "%d victoires" % n, real[uid].pseudo, "saison " + de(seasons.label_of(key))))
+    tied = sorted(_best(list(wins.items()), lambda kv: kv[1]), key=lambda kv: kv[0][1])       # (la saison la plus ancienne d'abord)
+    if tied:
+        (uid, key), n = tied[0]
+        seasons_tied = sorted({k for (_, k), _ in tied})
+        out.append(_record("wins_season", "Le plus de victoires dans une saison", "%d victoires" % n, [P(u) for (u, _), _ in tied], "saison " + de(seasons.label_of(key)),
+                           shared_detail=("saison " + de(seasons.label_of(key))) if len(seasons_tied) == 1 else None))
     # la plus longue série sans défaite (victoires et nuls)
     run, best = {}, {}
     for d in duels:
@@ -126,11 +141,12 @@ def game_records(db: Session) -> list:
             run[uid] = run.get(uid, 0) + 1 if mine >= theirs else 0
             if run[uid] > best.get(uid, (0, None))[0]:
                 best[uid] = (run[uid], d.created_at)
-    if best:
-        uid, (n, when) = max(best.items(), key=lambda kv: (kv[1][0], -kv[1][1].timestamp()))
-        out.append(_record("unbeaten_1v1", "Plus longue série sans défaite en 1v1", "%d matchs" % n, real[uid].pseudo, "victoires et nuls", when.date().isoformat()))
+    tied = sorted(_best(list(best.items()), lambda kv: kv[1][0]), key=lambda kv: kv[1][1])
+    if tied:
+        n, when = tied[0][1]
+        out.append(_record("unbeaten_1v1", "Plus longue série sans défaite en 1v1", "%d matchs" % n, [P(u) for u, _ in tied], "victoires et nuls", when.date().isoformat(), shared_detail="victoires et nuls"))
     # le plus gros retournement : gagner après avoir été mené d'au moins 2 buts (d'après le récit minute par minute)
-    comeback = None
+    comebacks = []
     for d in duels:
         if d.score_challenger == d.score_defender or not d.events_json:
             continue
@@ -146,40 +162,42 @@ def game_records(db: Session) -> list:
                 lag = (b - a) if win_c else (a - b)
                 if lag > worst:
                     worst, at = lag, (a, b)
-        if worst >= 2 and (comeback is None or worst > comeback[0]):
+        if worst >= 2:
             w, l = (d.challenger_id, d.defender_id) if win_c else (d.defender_id, d.challenger_id)
             lag_score = "%d-%d" % ((at[0], at[1]) if win_c else (at[1], at[0]))
             final = "%d-%d" % ((d.score_challenger, d.score_defender) if win_c else (d.score_defender, d.score_challenger))
-            comeback = (worst, w, l, lag_score, final, d.created_at)
-    if comeback:
-        out.append(_record("comeback_1v1", "Le plus gros retournement en 1v1", "mené de %d buts" % comeback[0], real[comeback[1]].pseudo,
-                           "mené %s, gagne %s contre %s" % (comeback[3], comeback[4], real[comeback[2]].pseudo), comeback[5].date().isoformat()))
-    # Elo le plus haut jamais atteint, à n'importe quel moment d'une saison (après un match 1v1)
-    peak = None
-    for d in duels:
-        for uid, elo in ((d.challenger_id, d.elo_challenger_after), (d.defender_id, d.elo_defender_after)):
-            if elo is not None and (peak is None or elo > peak[0]):          # (égalité : le premier à l'avoir atteint garde le record)
-                peak = (elo, uid, d.created_at, seasons.key_of(game_logic.today_paris(d.created_at)), True)
-    best_end = db.query(seasons.SeasonResult).order_by(seasons.SeasonResult.elo.desc(), seasons.SeasonResult.season).first()
-    if best_end is not None and (peak is None or best_end.elo > peak[0]) and best_end.user_id in real:   # (matchs effacés par un ménage 1v1 : l'Elo de fin de saison compte aussi)
-        peak = (best_end.elo, best_end.user_id, None, best_end.season, False)
-    if peak:
-        lbl = seasons.label_of(peak[3]); de = "d'" if lbl[0] in "aeiou" else "de "
-        out.append(_record("peak_elo", "Elo le plus haut jamais atteint", "%d" % peak[0], real[peak[1]].pseudo,
-                           ("en cours de saison " if peak[4] else "à la fin de la saison ") + de + lbl, peak[2].date().isoformat() if peak[2] else None))
+            comebacks.append((worst, w, l, lag_score, final, d.created_at))
+    tied = _best(comebacks, lambda c: c[0])
+    if tied:
+        cb = tied[0]
+        out.append(_record("comeback_1v1", "Le plus gros retournement en 1v1", "mené de %d buts" % cb[0], [P(c[1]) for c in tied],
+                           "mené %s, gagne %s contre %s" % (cb[3], cb[4], P(cb[2])), cb[5].date().isoformat()))
+    # Elo le plus haut jamais atteint, à n'importe quel moment d'une saison (après un match 1v1) ; l'Elo de fin de saison compte aussi
+    # (matchs effacés par un ménage 1v1)
+    peaks = [(elo, uid, d.created_at, seasons.key_of(game_logic.today_paris(d.created_at)), True) for d in duels
+             for uid, elo in ((d.challenger_id, d.elo_challenger_after), (d.defender_id, d.elo_defender_after)) if elo is not None]
+    peaks += [(r.elo, r.user_id, None, r.season, False) for r in db.query(seasons.SeasonResult).order_by(seasons.SeasonResult.season).all() if r.user_id in real]
+    tied = _best(peaks, lambda p: p[0])
+    if tied:
+        pk = tied[0]                                          # (le premier à l'avoir atteint, pour le détail d'un détenteur seul)
+        lbl = seasons.label_of(pk[3])
+        out.append(_record("peak_elo", "Elo le plus haut jamais atteint", "%d" % pk[0], [P(p[1]) for p in tied],
+                           ("en cours de saison " if pk[4] else "à la fin de la saison ") + de(lbl), pk[2].date().isoformat() if pk[2] else None))
     # meilleur Elo de fin de saison
-    sr = db.query(seasons.SeasonResult).order_by(seasons.SeasonResult.elo.desc(), seasons.SeasonResult.season).first()
-    if sr:
-        out.append(_record("season_elo", "Meilleur Elo de fin de saison", "%d" % sr.elo, sr.pseudo, ("saison d'" if seasons.label_of(sr.season)[0] in "aeiouo" else "saison de ") + seasons.label_of(sr.season)))
+    tied = _best(db.query(seasons.SeasonResult).order_by(seasons.SeasonResult.season).all(), lambda r: r.elo)
+    if tied:
+        sr = tied[0]
+        out.append(_record("season_elo", "Meilleur Elo de fin de saison", "%d" % sr.elo, [r.pseudo for r in tied], "saison " + de(seasons.label_of(sr.season))))
     # le plus de saisons sur le podium, le plus de titres de champion
     res = [r for r in db.query(seasons.SeasonResult).all() if r.user_id in real]
     for rid, label, rows, unit in (("podiums", "Le plus de saisons sur le podium", res, "podium"), ("titles", "Le plus de titres de champion de saison", [r for r in res if r.rank == 1], "titre")):
         cnt = {}
         for r in rows:
             cnt[r.user_id] = cnt.get(r.user_id, 0) + 1
-        if cnt:
-            uid, n = min(cnt.items(), key=lambda kv: (-kv[1], real[kv[0]].pseudo.lower()))
-            out.append(_record(rid, label, "%d %s%s" % (n, unit, "s" if n > 1 else ""), real[uid].pseudo))
+        tied = _best(list(cnt.items()), lambda kv: kv[1])
+        if tied:
+            n = tied[0][1]
+            out.append(_record(rid, label, "%d %s%s" % (n, unit, "s" if n > 1 else ""), [P(u) for u, _ in tied]))
     # la plus grosse collection et la meilleure complétion du jeu (mêmes calculs que le classement)
     from .models import OwnedCard, Tier
     total = db.query(Card).filter(Card.tier.notin_(game_logic.hidden_collection_tiers(db))).count()
@@ -187,38 +205,41 @@ def game_records(db: Session) -> list:
         owned = dict(db.query(OwnedCard.user_id, func.count(OwnedCard.card_id)).join(Card, Card.id == OwnedCard.card_id)
                      .filter(OwnedCard.quantity > 0, Card.tier.notin_(game_logic.hidden_collection_tiers(db))).group_by(OwnedCard.user_id).all())
         owned = {u: n for u, n in owned.items() if u in real and n > 0}
-        if owned:
-            uid, n = min(owned.items(), key=lambda kv: (-kv[1], real[kv[0]].pseudo.lower()))
-            out.append(_record("collection", "La plus grosse collection", "%s %%" % ("%.1f" % (100 * n / total)).replace(".", ","), real[uid].pseudo, "%d cartes sur %d" % (n, total)))
+        tied = _best(list(owned.items()), lambda kv: kv[1])
+        if tied:
+            n = tied[0][1]
+            out.append(_record("collection", "La plus grosse collection", "%s %%" % ("%.1f" % (100 * n / total)).replace(".", ","), [P(u) for u, _ in tied],
+                               "%d cartes sur %d" % (n, total), shared_detail="%d cartes sur %d" % (n, total)))
         from . import card_levels
         comp = {u: v for u, v in card_levels.game_completion(db, list(owned)).items() if v > 0}
-        if comp:
-            uid, v = min(comp.items(), key=lambda kv: (-kv[1], real[kv[0]].pseudo.lower()))
-            out.append(_record("completion", "La meilleure complétion du jeu", "%s %%" % ("%.1f" % v).replace(".", ","), real[uid].pseudo, "cartes et niveaux"))
+        tied = _best(list(comp.items()), lambda kv: round(kv[1], 6))
+        if tied:
+            out.append(_record("completion", "La meilleure complétion du jeu", "%s %%" % ("%.1f" % tied[0][1]).replace(".", ","), [P(u) for u, _ in tied],
+                               "cartes et niveaux", shared_detail="cartes et niveaux"))
     # le plus de packs ouverts
     from .profiles import UserCounter
-    rows = [r for r in db.query(UserCounter).filter_by(key="open_packs").all() if r.user_id in real and r.value > 0]
-    if rows:
-        r = min(rows, key=lambda r: (-r.value, real[r.user_id].pseudo.lower()))
-        out.append(_record("packs", "Le plus de packs ouverts", "%d packs" % r.value, real[r.user_id].pseudo))
+    tied = _best([r for r in db.query(UserCounter).filter_by(key="open_packs").all() if r.user_id in real and r.value > 0], lambda r: r.value)
+    if tied:
+        out.append(_record("packs", "Le plus de packs ouverts", "%d packs" % tied[0].value, [P(r.user_id) for r in tied]))
     # la vente la plus chère au marché (annonces, offres d'achat, enchères des joueurs)
     from .offers import Trade
-    t = db.query(Trade).order_by(Trade.price.desc(), Trade.created_at).first()
-    if t is not None and t.price > 0:
+    tied = _best([t for t in db.query(Trade).order_by(Trade.created_at).all() if t.price and t.price > 0], lambda t: t.price)
+    if tied:
+        t = tied[0]
         card = db.get(Card, t.card_id)
-        out.append(_record("top_sale", "Vente la plus chère au marché", "%d crédits" % t.price, t.buyer_pseudo,
+        out.append(_record("top_sale", "Vente la plus chère au marché", "%d crédits" % t.price, [x.buyer_pseudo for x in tied],
                            ("%s (%s), vendue par %s" % (card.player.name, t.card_tier, t.seller_pseudo)) if card else "vendue par " + t.seller_pseudo, t.created_at.date().isoformat()))
     # l'enchère du club la plus chère
     from .club_auctions import ClubAuctionLot
-    lot = db.query(ClubAuctionLot).filter_by(status="won").order_by(ClubAuctionLot.price.desc()).first()
-    if lot is not None and lot.price:
-        card = db.get(Card, lot.card_id)
-        out.append(_record("top_club_auction", "Enchère du club la plus chère", "%d crédits" % lot.price, lot.winner_pseudo, card.player.name if card else None))
+    tied = _best([l for l in db.query(ClubAuctionLot).filter_by(status="won").all() if l.price and l.winner_pseudo], lambda l: l.price)
+    if tied:
+        card = db.get(Card, tied[0].card_id)
+        out.append(_record("top_club_auction", "Enchère du club la plus chère", "%d crédits" % tied[0].price, [l.winner_pseudo for l in tied], card.player.name if card else None))
     # le plus de victoires contre le club Difficile
     from . import club
-    rk = [r for r in club.ranking(db, limit=50) if r["difficile"] > 0]
-    if rk:
-        out.append(_record("club_hard", "Le plus de victoires contre le club Difficile", "%d victoires" % rk[0]["difficile"], rk[0]["pseudo"]))
+    tied = _best([r for r in club.ranking(db, limit=1000) if r["difficile"] > 0], lambda r: r["difficile"])
+    if tied:
+        out.append(_record("club_hard", "Le plus de victoires contre le club Difficile", "%d victoires" % tied[0]["difficile"], [r["pseudo"] for r in tied]))
     return out
 
 

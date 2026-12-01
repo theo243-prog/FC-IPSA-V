@@ -303,6 +303,9 @@
   .t-medal{background-size:260% 100% !important;-webkit-background-clip:text !important;background-clip:text !important;color:transparent !important;-webkit-text-fill-color:transparent;text-shadow:none !important;animation:titleShine 3.2s linear infinite;filter:drop-shadow(0 0 1px rgba(0,0,0,.35));}
   .t-gold{background-image:linear-gradient(100deg,#A97400 0%,#E9B308 30%,#FFF6C8 48%,#FFD54A 55%,#B8860B 75%,#A97400 100%);}
   .t-silver{background-image:linear-gradient(100deg,#5B6570 0%,#97A2AE 30%,#F4F7FA 48%,#BFC8D1 55%,#7A8591 75%,#5B6570 100%);}
+  details.season-full{margin:6px 0 14px;} details.season-full summary{cursor:pointer;font-weight:700;font-size:13px;color:var(--accent);padding:4px 0;}
+  .t-pink{background-image:linear-gradient(100deg,#B0136B 0%,#EC4899 30%,#FFE1F1 48%,#F472B6 55%,#BE185D 75%,#B0136B 100%);}
+  .t-green{background-image:linear-gradient(100deg,#0B7A3B 0%,#16A34A 30%,#DCFCE7 48%,#4ADE80 55%,#15803D 75%,#0B7A3B 100%);}
   .t-bronze{background-image:linear-gradient(100deg,#7A3E14 0%,#B8682E 30%,#FFD9B5 48%,#D98B4E 55%,#8C4A1E 75%,#7A3E14 100%);}
   @keyframes titleShine{from{background-position:130% 0;}to{background-position:-130% 0;}}
   @media (prefers-reduced-motion: reduce){.t-medal{animation:none;background-position:50% 0;}} .chat-time{font-size:11px;color:var(--text-muted);opacity:.8;}
@@ -2395,10 +2398,12 @@
       openPlayerDetail(card.player_name, card.tier, myCollection.find(c => c.id === card.id) || card);
     } catch(err) { toast(err.message); b.disabled = false; }
   });
-  // Titres du podium de saison 1v1 (cartes trophées rangs 1 à 3 : « Vainqueur de saison (mois) »…) : couleur or / argent / bronze
+  // Titres brillants : podium de saison 1v1 (cartes trophées rangs 1 à 3 : « Vainqueur de saison (mois) »…) en or / argent / bronze,
+  // champion du draft (rang 12) en rose, vainqueur du tournoi (rang 4) en vert
   function titleCls(t){
     t = String(t || '');
-    return /^Vainqueur de saison \(/.test(t) ? ' t-medal t-gold' : /^Deuxième de la saison \(/.test(t) ? ' t-medal t-silver' : /^Troisième de la saison \(/.test(t) ? ' t-medal t-bronze' : '';
+    return /^Vainqueur de saison \(/.test(t) ? ' t-medal t-gold' : /^Deuxième de la saison \(/.test(t) ? ' t-medal t-silver' : /^Troisième de la saison \(/.test(t) ? ' t-medal t-bronze'
+      : /^Champion du draft \(/.test(t) ? ' t-medal t-pink' : /^Vainqueur du tournoi \(/.test(t) ? ' t-medal t-green' : '';
   }
   function statBox(num, label){
     return '<div class="stat-box"><div class="num">' + num + '</div><div class="lab">' + escapeHtml(label) + '</div></div>';
@@ -2630,11 +2635,29 @@
       const list = await fetch(API_BASE + '/duel/seasons').then(r => r.json());
       document.getElementById('modalTitle').textContent = 'Historique des saisons';
       document.getElementById('modalBody').innerHTML = (list.length ? '<p class="duel-hint">Le podium de chaque saison terminée (il faut avoir joué le nombre de matchs minimum). Les 3 premiers reçoivent un trophée à leur nom. Touche un pseudo pour voir son profil.</p>' + list.map(se => '<div class="profile-section">' + escapeHtml(se.label.charAt(0).toUpperCase() + se.label.slice(1)) + '</div><table class="duel-table season-hist"><thead><tr><th></th><th>Joueur</th><th class="num">Elo</th><th class="num">M</th><th class="num">V</th></tr></thead><tbody>' +
-        se.podium.map(r => '<tr class="' + (r.pseudo === myPseudo ? 'me' : '') + '"><td>' + r.medal + '</td><td><button type="button" class="pseudo-link" data-pseudo="' + escapeHtml(r.pseudo) + '">' + escapeHtml(r.pseudo) + '</button>' + (r.pseudo === myPseudo ? ' (toi)' : '') + '</td><td class="num"><b>' + r.elo + '</b></td><td class="num">' + r.matches + '</td><td class="num">' + r.wins + '</td></tr>').join('') + '</tbody></table>').join('')
+        se.podium.map(r => '<tr class="' + (r.pseudo === myPseudo ? 'me' : '') + '"><td>' + r.medal + '</td><td><button type="button" class="pseudo-link" data-pseudo="' + escapeHtml(r.pseudo) + '">' + escapeHtml(r.pseudo) + '</button>' + (r.pseudo === myPseudo ? ' (toi)' : '') + '</td><td class="num"><b>' + r.elo + '</b></td><td class="num">' + r.matches + '</td><td class="num">' + r.wins + '</td></tr>').join('') + '</tbody></table>' +
+        '<details class="season-full" data-key="' + escapeHtml(se.key) + '"><summary>📋 Classement complet</summary><div class="season-full-body muted">Chargement…</div></details>').join('')
         : '<div class="empty-state">Aucune saison terminée pour l\'instant. La première se termine à la fin du mois en cours : le podium et ses trophées apparaîtront ici.</div>');
       document.querySelectorAll('#modalBody .season-hist .pseudo-link').forEach(b => b.addEventListener('click', () => openProfile(b.dataset.pseudo)));
+      document.querySelectorAll('#modalBody details.season-full').forEach(d => d.addEventListener('toggle', () => { if (d.open && !d.dataset.loaded) loadSeasonFull(d); }));
       document.getElementById('userCollectionModal').style.display = 'flex';
     } catch(e) { toast('Impossible de charger l\'historique des saisons'); }
+  }
+  // Classement complet d'une saison terminée (chargé à l'ouverture) : tous les joueurs, classés ou non
+  async function loadSeasonFull(d){
+    const body = d.querySelector('.season-full-body');
+    try {
+      const res = await fetch(API_BASE + '/duel/seasons/' + encodeURIComponent(d.dataset.key) + '/standings');
+      if (!res.ok) throw new Error();
+      const data = await res.json(); d.dataset.loaded = '1';
+      const rows = data.standings || [];
+      if (!rows.length) { body.textContent = 'Aucun match joué cette saison.'; return; }
+      body.classList.remove('muted');
+      body.innerHTML = '<p class="duel-hint">Elo de fin de saison. Il fallait au moins ' + data.min_matches + ' matchs pour être classé au podium (les autres sont en gris).</p>' +
+        '<div style="overflow-x:auto;"><table class="duel-table season-full-table"><thead><tr><th class="num">#</th><th>Joueur</th><th class="num">Elo</th><th class="num" title="Matchs joués">M</th><th class="num" title="Victoires">V</th><th class="num" title="Nuls">N</th><th class="num" title="Défaites">D</th><th class="num" title="Différence de buts">Diff</th></tr></thead><tbody>' +
+        rows.map(r => '<tr class="' + (r.pseudo === myPseudo ? 'me' : '') + '"' + (r.eligible ? '' : ' style="opacity:.55"') + '><td class="num">' + (r.medal || r.rank) + '</td><td>' + (r.division ? '<span title="' + escapeHtml(r.division.name) + '">' + r.division.icon + '</span> ' : '') + pseudoLink(r.pseudo) + (r.pseudo === myPseudo ? ' (toi)' : '') +
+          '</td><td class="num"><b>' + r.elo + '</b></td><td class="num">' + r.matches + '</td><td class="num">' + r.wins + '</td><td class="num">' + r.draws + '</td><td class="num">' + r.losses + '</td><td class="num">' + (r.goal_diff > 0 ? '+' : '') + r.goal_diff + '</td></tr>').join('') + '</tbody></table></div>';
+    } catch(e) { body.textContent = 'Impossible de charger ce classement.'; }
   }
   document.getElementById('seasonHistoryBtn').addEventListener('click', openSeasonHistory);
 
@@ -2752,7 +2775,7 @@
   })();
 
   // ---------- Numéro de version : « Site » (cette page) et « Serveur » doivent afficher le MÊME numéro ----------
-  const SITE_VERSION = '2026.12.01.3';
+  const SITE_VERSION = '2026.12.01.4';
   (async function showVersions(){
     const el = document.getElementById('siteVersionText'); if (!el) return;
     let srv = null; try { srv = (await (await fetch(API_BASE + '/version')).json()).version; } catch(e) { srv = null; }
@@ -6306,7 +6329,7 @@
     root.innerHTML = '<div class="empty-state">Chargement…</div>';
     let d; try { d = await api('/pantheon'); } catch(e) { root.innerHTML = '<div class="empty-state">' + escapeHtml(e.message) + '</div>'; return; }
     const empty = t => '<div class="empty-state">' + t + '</div>';
-    const records = d.records.length ? '<div class="panth-records">' + d.records.map(r => '<div class="panth-rec"><div class="panth-rec-label">' + escapeHtml(r.label) + '</div><div class="panth-rec-value">' + escapeHtml(r.value) + '</div><div class="panth-rec-holder">👑 ' + pseudoLink(r.holder) + '</div>' +
+    const records = d.records.length ? '<div class="panth-records">' + d.records.map(r => '<div class="panth-rec"><div class="panth-rec-label">' + escapeHtml(r.label) + '</div><div class="panth-rec-value">' + escapeHtml(r.value) + '</div><div class="panth-rec-holder">👑 ' + (r.holders || [r.holder]).map(pseudoLink).join(', ') + (r.tied ? ' <small class="muted">(à égalité)</small>' : '') + '</div>' +
       (r.detail || r.date ? '<div class="panth-rec-detail">' + escapeHtml(r.detail || '') + (r.detail && r.date ? ' · ' : '') + panthDate(r.date) + '</div>' : '') + '</div>').join('') + '</div>' : empty('Aucun record pour l\'instant : à vous de les écrire !');
     const seasonsHTML = d.seasons.length ? d.seasons.map(s => '<div class="panth-row"><span class="panth-when">' + escapeHtml(s.label) + '</span><span class="panth-names">' + s.podium.map(p => PANTH_MEDAL[p.rank] + ' <b>' + pseudoLink(p.pseudo) + '</b> <span class="muted">' + p.elo + '</span>').join(' · ') + '</span></div>').join('') : empty('Aucune saison terminée pour l\'instant.');
     const tourneysHTML = d.tournaments.length ? d.tournaments.map(t => '<div class="panth-row"><span class="panth-when">' + escapeHtml(t.label) + '</span><span class="panth-names">🏆 <b>' + pseudoLink(t.champion) + '</b>' + (t.finalist ? ' · 🥈 ' + pseudoLink(t.finalist) : '') + (t.semifinalists.length ? ' · 🥉 ' + t.semifinalists.map(x => pseudoLink(x)).join(', ') : '') + ' <span class="muted">(' + t.players + ' joueurs)</span></span></div>').join('') : empty('Aucun tournoi terminé pour l\'instant.');
