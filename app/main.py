@@ -43,6 +43,7 @@ app.include_router(challenges.router)      # défis privés, revanche, annulatio
 app.include_router(offers.router)          # offres d'achat au marché
 app.include_router(seasons.router)         # saisons mensuelles du 1v1
 app.add_middleware(admin_tools.AdminLogMiddleware)       # journal des actions d'administration
+app.add_middleware(admin_attempts.PageAttemptMiddleware)  # essais sur l'adresse de la page d'administration
 app.include_router(admin_tools.router)         # journal et tableau de bord de l'administration
 app.include_router(events.router)              # événements éphémères (promotions, Pass ×2, pack gratuit)
 app.include_router(auctions.router)            # enchères au marché

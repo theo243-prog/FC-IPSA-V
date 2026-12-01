@@ -51,7 +51,23 @@ s = c.get("/admin/stats", headers=A).json()
 sec = [x for x in s["sections"] if x["title"].startswith("Clé admin")]
 ok(sec and sec[0]["items"][0]["value"] >= 19, "tableau de bord : tentatives des dernières 24 h")
 
-print("4) MÉNAGE")
+print("4) ESSAIS SUR L'ADRESSE DE LA PAGE ADMIN")
+n0 = db.query(T).count()
+ok(c.get("/admin-panel").status_code == 200, "ouverture normale de la page")
+db.expire_all(); ok(db.query(T).count() == n0, "l'ouverture normale n'est pas notée")
+c.post("/admin-panel", data={"key": "secret99"})
+c.get("/admin-panel?key=secret99&user=admin")
+c.get("/admin-panel/login")
+c.put("/admin/users", json={})
+db.expire_all()
+new = db.query(T).order_by(T.id).all()[n0:]
+ok(len(new) == 4 and all(r.reason in ("essai sur la page admin", "méthode refusée") for r in new), "formulaire, clé dans l'adresse, sous-adresse, mauvaise méthode : 4 essais notés — %s" % [(r.method, r.path, r.reason) for r in new])
+ok(any(r.path == "/admin-panel?key=…&user=…" for r in new), "seulement le nom des paramètres : %s" % [r.path for r in new])
+ok(not any("secret99" in str(getattr(r, k) or "") for r in new for k in cols), "la valeur essayée n'est enregistrée nulle part")
+ok(c.get("/admin/users", headers=A).status_code == 200 and c.post("/admin/set-password", json={"pseudo": "personne", "new_password": "abcd"}, headers=A).status_code in (400, 404), "la bonne clé : rien de noté, même si la commande échoue")
+db.expire_all(); ok(db.query(T).count() == n0 + 4, "toujours 4")
+
+print("5) MÉNAGE")
 old = admin_attempts.KEEP; admin_attempts.KEEP = 10
 for _ in range(60):
     c.get("/admin/users", headers={"X-Admin-Key": "x"})
