@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from .database import Base, SessionLocal, get_db
 from .models import Duel, Listing, MatchProposal, User
 from .common import require_admin
-from . import duel_engine, game_logic, missions, profiles, sessions, welcome
+from . import admin_attempts, duel_engine, game_logic, missions, profiles, sessions, welcome
 
 router = APIRouter()
 MAX_PAYLOAD_CHARS = 700
@@ -230,6 +230,18 @@ def admin_log(limit: int = 100, q: str = "", db: Session = Depends(get_db)):
              "route": r.path, "payload": r.payload} for r in query.order_by(AdminLog.id.desc()).limit(limit).all()]
 
 
+@router.get("/admin/failed-attempts", dependencies=[Depends(require_admin)])
+def admin_failed_attempts(limit: int = 100, ip: str = "", db: Session = Depends(get_db)):
+    """Les dernières tentatives avec une clé admin absente ou fausse (jamais la clé essayée, seulement sa longueur). `ip` filtre sur une adresse."""
+    return admin_attempts.recent(db, limit, ip)
+
+
+@router.get("/admin/failed-attempts-by-ip", dependencies=[Depends(require_admin)])
+def admin_failed_attempts_by_ip(days: int = 7, db: Session = Depends(get_db)):
+    """Les tentatives ratées regroupées par adresse (la plus active en premier)."""
+    return admin_attempts.by_ip(db, days)
+
+
 # ------------------------------------------------------------------ tableau de bord
 def _item(label, value, hint=""):
     return {"label": label, "value": value, "hint": hint}
@@ -271,6 +283,7 @@ def admin_stats(db: Session = Depends(get_db)):
     top = sorted(rows, key=lambda r: -r["credits"])[:5]
     wg = welcome.remaining(db)
     given = int(db.query(func.count()).select_from(profiles.UserCounter).filter(profiles.UserCounter.key == "welcome_gift", profiles.UserCounter.value == 1).scalar() or 0)
+    fa = admin_attempts.counts(db)
     return {"generated_at": now.isoformat(), "sections": [
         {"title": "Joueurs", "items": [_item("Comptes joueurs", n_real, "%d compte(s) de test en plus" % n_test), _item("Nouveaux (24 h)", new1), _item("Nouveaux (7 jours)", new7, " · ".join(per_day)),
                                          _item("Actifs (24 h)", act1, "au moins une visite"), _item("Actifs (7 jours)", act7)]},
@@ -282,4 +295,6 @@ def admin_stats(db: Session = Depends(get_db)):
         {"title": "Crédits en circulation", "items": [_item("Total (joueurs)", sum(credits), "mises et offres comprises"), _item("Moyenne par joueur", round(statistics.mean(credits), 1) if credits else 0), _item("Médiane", statistics.median(credits) if credits else 0),
                                                        _item("Bloqués (défis, offres)", reserved), _item("Les plus riches", " · ".join("%s %d" % (r["pseudo"], r["credits"]) for r in top) or "—")]},
         {"title": "Accueil", "items": [_item("Packs ultra de bienvenue restants", wg), _item("Packs ultra de bienvenue donnés", given)]},
+        {"title": "Clé admin : tentatives ratées", "items": [_item("Tentatives (24 h)", fa["day"]), _item("Tentatives (7 jours)", fa["week"], "%d adresse(s) différente(s)" % fa["ips_week"]),
+                                                             _item("Dernière tentative", (fa["last"].strftime("%d/%m %H:%M") + " UTC") if fa["last"] else "aucune", "détail : « Tentatives ratées sur la clé admin »")]},
     ]}
