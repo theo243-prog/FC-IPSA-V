@@ -12,14 +12,14 @@ import re
 from typing import Optional
 from datetime import datetime, timedelta
 
-from fastapi import FastAPI, Depends, Header, HTTPException
+from fastapi import FastAPI, Depends, Header, HTTPException, Request
 from pydantic import BaseModel
 from .common import optional_user
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
 from .database import Base, engine, get_db, SessionLocal
-from . import game_logic, duel_engine, schemas, schemas_social, weekly, push, schema_upgrades, missions, profiles, challenges, offers, seasons, version, admin_page, welcome, sessions, collection_tools, admin_tools, avatars, cosmetics, chat, swaps, prono, tournament, battlepass, backup, events, auctions, referral, minigame, club, first_steps, shop_cosmetics, motm, card_levels, fatigue, inbox, changelog, ownership, numbered, club_auctions, tactic_trends, player_packs, shop_sounds, draft, duel_stats, features, pantheon, communaute, secret_achievements, dupe_upgrade, fatigue_gel, poppers, advent, all_cards as every_card, rename_player, edition_packs, draft_week, collection_bonus, presence, credit_log, divisions, photo_renames
+from . import game_logic, duel_engine, schemas, schemas_social, weekly, push, schema_upgrades, missions, profiles, challenges, offers, seasons, version, admin_page, welcome, sessions, collection_tools, admin_tools, avatars, cosmetics, chat, swaps, prono, tournament, battlepass, backup, events, auctions, referral, minigame, club, first_steps, shop_cosmetics, motm, card_levels, fatigue, inbox, changelog, ownership, numbered, club_auctions, tactic_trends, player_packs, shop_sounds, draft, duel_stats, features, pantheon, communaute, secret_achievements, dupe_upgrade, fatigue_gel, poppers, advent, all_cards as every_card, rename_player, edition_packs, draft_week, collection_bonus, presence, credit_log, divisions, photo_renames, admin_attempts
 from sqlalchemy import or_, func
 from .models import (User, Card, Player, OwnedCard, PackState, Listing, Tier, Match, MatchGoal, MatchAssist,
                      Team, TeamSlot, Duel, MatchProposal, UpcomingMatch, MatchMoment, JobRun, PushSubscription, NotifPref, NotifState, PushOutbox, AppSetting, CardUsage)
@@ -30,8 +30,9 @@ from .security import hash_password, verify_password, generate_token, get_curren
 ADMIN_KEY = os.getenv("ADMIN_KEY", "")
 
 
-def require_admin(x_admin_key: str = Header(default=None)):
+def require_admin(request: Request, x_admin_key: str = Header(default=None)):
     if not ADMIN_KEY or x_admin_key != ADMIN_KEY:
+        admin_attempts.record(request, x_admin_key)     # tentative ratée notée pour l'administration (rien n'est bloqué)
         raise HTTPException(status_code=403, detail="Clé admin manquante ou invalide")
 
 Base.metadata.create_all(bind=engine)
@@ -102,8 +103,11 @@ def locked_out(card: Card) -> dict:
             "display_note": None, "vitesse": 0, "tir": 0, "locked": True}
 
 
-def is_admin_key(x_admin_key) -> bool:
-    return bool(ADMIN_KEY) and x_admin_key == ADMIN_KEY
+def is_admin_key(x_admin_key, request=None) -> bool:
+    ok = bool(ADMIN_KEY) and x_admin_key == ADMIN_KEY
+    if not ok and x_admin_key:                          # une MAUVAISE clé envoyée à une route publique : notée aussi
+        admin_attempts.record(request, x_admin_key)
+    return ok
 
 
 def card_out(card: Card) -> dict:
@@ -356,8 +360,8 @@ def open_pack(
 # ---------------------------------------------------------- Collection ----
 
 @app.get("/collection")
-def get_collection(user: User = Depends(get_current_user), db: Session = Depends(get_db), x_admin_key: Optional[str] = Header(default=None)):
-    reveal = is_admin_key(x_admin_key)          # seul l'admin voit le détail des cartes pas encore débloquées
+def get_collection(request: Request, user: User = Depends(get_current_user), db: Session = Depends(get_db), x_admin_key: Optional[str] = Header(default=None)):
+    reveal = is_admin_key(x_admin_key, request)          # seul l'admin voit le détail des cartes pas encore débloquées
     all_cards = db.query(Card).all()
     owned_rows = {o.card_id: o.quantity for o in db.query(OwnedCard).filter_by(user_id=user.id).all()}
     lv = card_levels.levels_for(db, user.id)               # copies évoluées : +niveau sur la note
@@ -592,13 +596,13 @@ def players_stats(db: Session = Depends(get_db)):
 
 
 @app.get("/users/{pseudo}/collection")
-def get_user_collection(pseudo: str, db: Session = Depends(get_db), x_admin_key: Optional[str] = Header(default=None)):
+def get_user_collection(pseudo: str, request: Request, db: Session = Depends(get_db), x_admin_key: Optional[str] = Header(default=None)):
     """Collection PUBLIQUE d'un autre joueur (lecture seule), pour le classement. Les cartes qu'il n'a pas encore sont
     cachées (rareté seulement, pas de nom) : cette adresse est ouverte à tous, elle ne doit rien révéler."""
     user = db.query(User).filter_by(pseudo=pseudo).first()
     if not user:
         raise HTTPException(status_code=404, detail="Utilisateur introuvable")
-    reveal = is_admin_key(x_admin_key)
+    reveal = is_admin_key(x_admin_key, request)
     all_cards = db.query(Card).all()
     owned_rows = {o.card_id: o.quantity for o in db.query(OwnedCard).filter_by(user_id=user.id).all()}
     lv = card_levels.levels_for(db, user.id)               # ses copies évoluées
