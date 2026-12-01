@@ -1560,7 +1560,7 @@
           <p class="duel-hint" id="seasonLast" style="margin-top:10px;"></p>
         </div>
         <div class="panel-box cell duel-grid-board">
-          <div class="duel-proposals-head"><h2>Profils & classement Elo</h2><button class="btn-small" type="button" id="myStatsBtn">📊 Mes stats 1v1</button></div>
+          <div class="duel-proposals-head"><h2>Profils & classement Elo <small class="muted" style="font-size:12px;font-weight:600;">· saison du mois</small></h2><button class="btn-small" type="button" id="myStatsBtn">📊 Mes stats 1v1</button></div>
           <div class="cell-scroll" id="duelBoardEl"></div>
         </div>
         <div class="panel-box cell cell-wide">
@@ -2752,7 +2752,7 @@
   })();
 
   // ---------- Numéro de version : « Site » (cette page) et « Serveur » doivent afficher le MÊME numéro ----------
-  const SITE_VERSION = '2026.12.01.2';
+  const SITE_VERSION = '2026.12.01.3';
   (async function showVersions(){
     const el = document.getElementById('siteVersionText'); if (!el) return;
     let srv = null; try { srv = (await (await fetch(API_BASE + '/version')).json()).version; } catch(e) { srv = null; }
@@ -5152,9 +5152,9 @@
     try {
       const rows = await fetch(API_BASE + '/duel/board').then(r => r.json());
       const root = byId('duelBoardEl');
-      if (!rows.length){ root.innerHTML = '<div class="empty-state">Personne n\'a encore joué. Propose le premier match !</div>'; return; }
+      if (!rows.length){ root.innerHTML = '<div class="empty-state">Personne n\'a encore joué cette saison. Propose le premier match !</div>'; return; }
       let html = '<table class="duel-table"><thead><tr><th></th><th>Joueur</th><th class="num">Elo</th>' +
-        '<th class="num" title="Matchs joués">M</th><th class="num" title="Victoires">V</th><th class="num" title="Défaites">D</th><th class="num" title="Nuls">N</th><th class="num" title="Différence de buts : buts marqués moins buts encaissés">Diff</th></tr></thead><tbody>';
+        '<th class="num" title="Matchs joués ce mois-ci">M</th><th class="num" title="Victoires ce mois-ci">V</th><th class="num" title="Défaites ce mois-ci">D</th><th class="num" title="Nuls ce mois-ci">N</th><th class="num" title="Différence de buts ce mois-ci : buts marqués moins buts encaissés">Diff</th></tr></thead><tbody>';
       rows.forEach((r, i) => {
         const mine = r.pseudo === myPseudo;
         html += '<tr class="' + (mine ? 'me' : '') + '"><td><span class="rank-num">#' + (i + 1) + '</span></td><td>' + divIcon(r.division) + pseudoLink(r.pseudo) + (mine ? ' (toi)' : '') +

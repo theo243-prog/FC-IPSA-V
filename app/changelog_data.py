@@ -8,6 +8,8 @@ Ces textes sont publics : rien d'interne ni de réservé à l'administration.
 """
 
 ENTRIES = [
+    {"id": "2026-12-classement-saison", "date": "2026-12-01", "category": "règles", "title": "📊 Classement 1v1 remis à zéro chaque mois",
+     "text": "Dans le classement 1v1, les matchs, victoires, nuls, défaites et la différence de buts repartent à zéro au début de chaque saison, comme l'Elo. Ton historique complet reste dans « Mes stats 1v1 »."},
     {"id": "2026-12-titres-podium", "date": "2026-12-01", "category": "autre", "title": "🥇 Titres du podium en or, argent et bronze",
      "text": "Les titres « Vainqueur de saison », « Deuxième de la saison » et « Troisième de la saison » brillent désormais en or, en argent et en bronze, dans le chat, le classement et sur ton profil. De quoi se faire remarquer !"},
     {"id": "2026-12-calendrier-avent", "date": "2026-11-30", "category": "autre", "title": "🎄 Le calendrier de l'avent est arrivé !",

@@ -856,12 +856,16 @@ def play_proposal(db: Session, challenger: User, proposal_id: str, formation, ta
 
 # ------------------------------------------------- Pages : profils, historique ----
 
-def duel_board(db: Session) -> list:
+def duel_board(db: Session, since=None) -> list:
     """Profils des joueurs qui jouent (au moins un match ou un défi ouvert), classés par Elo.
-    Les comptes de test n'y apparaissent pas."""
-    from . import divisions
+    Les comptes de test n'y apparaissent pas. Matchs, victoires, nuls, défaites et différence de buts comptent seulement la SAISON EN COURS
+    (depuis minuit le 1er du mois, heure de Paris ; branche classement-saison, 01/12/2026, demandé par Théo) : ils repartent à 0 chaque mois,
+    comme l'Elo. `since` (UTC) remplace le début de la saison."""
+    from . import divisions, seasons
+    if since is None:
+        since = seasons.bounds(seasons.current_key())[0]
     stats = {}
-    for d in db.query(Duel).all():
+    for d in db.query(Duel).filter(Duel.created_at >= since).all():
         for uid, mine, theirs in ((d.challenger_id, d.score_challenger, d.score_defender),
                                   (d.defender_id, d.score_defender, d.score_challenger)):
             s = stats.setdefault(uid, {"played": 0, "wins": 0, "losses": 0, "draws": 0, "goals_for": 0, "goals_against": 0})
