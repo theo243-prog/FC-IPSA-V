@@ -8,6 +8,8 @@ Ces textes sont publics : rien d'interne ni de réservé à l'administration.
 """
 
 ENTRIES = [
+    {"id": "2026-12-saisons-completes", "date": "2026-12-01", "category": "règles", "title": "📋 Classements complets des saisons et notifications plus claires",
+     "text": "Dans « Historique des saisons », le bouton « 📋 Classement complet » montre tous les joueurs de chaque saison terminée, pas seulement le podium. Quand ton défi est joué, la notification indique l'Elo gagné ou perdu, et elle ne te parle plus de pack si tu as déjà gagné tes 10 packs du jour. Les titres « Champion du draft » brillent en rose et « Vainqueur du tournoi » en vert."},
     {"id": "2026-12-classement-saison", "date": "2026-12-01", "category": "règles", "title": "📊 Classement 1v1 remis à zéro chaque mois",
      "text": "Dans le classement 1v1, les matchs, victoires, nuls, défaites et la différence de buts repartent à zéro au début de chaque saison, comme l'Elo. Ton historique complet reste dans « Mes stats 1v1 »."},
     {"id": "2026-12-titres-podium", "date": "2026-12-01", "category": "autre", "title": "🥇 Titres du podium en or, argent et bronze",

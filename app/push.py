@@ -321,14 +321,27 @@ def notify_duel_played(db: Session, result: dict):
         return
     mine, theirs, stake = result["score_defender"], result["score_challenger"], result["stake"]
     who = result["challenger"]
-    bonus = (result.get("credits_instead") or {}).get(result["defender"])     # 10 packs 1v1 déjà gagnés aujourd'hui : des crédits à la place
-    extra = " +%d crédit%s (tu as déjà gagné tes 10 packs du jour)" % (bonus, "s" if bonus > 1 else "") if bonus else ""
-    if result["result"] == "défaite":       # le challenger a perdu : le créateur gagne
-        title, body = "%s a joué ton défi : victoire %d–%d ! 🏆" % (who, mine, theirs), "Tu gagnes %d crédits et %s." % (stake, extra.strip() if bonus else "un pack match")
-    elif result["result"] == "victoire":
-        title, body = "%s a joué ton défi : défaite %d–%d" % (who, mine, theirs), "Tu perds ta mise de %d crédits%s. Une revanche ?" % (stake, extra if bonus else " mais tu reçois un pack classique")
+    me = result["defender"]
+    bonus = (result.get("credits_instead") or {}).get(me)     # 10 packs 1v1 déjà gagnés aujourd'hui : des crédits à la place
+    capped = me in (result.get("pack_none_to") or [])         # pas de pack (limite du jour) : on ne parle jamais d'un pack à ouvrir
+    if bonus:
+        prize = "+%d crédit%s (tu as déjà gagné tes %d packs du jour)" % (bonus, "s" if bonus > 1 else "", result.get("duel_pack_cap") or 10)
+    elif capped:
+        prize = "pas de pack (tu as déjà gagné tes %d packs du jour)" % (result.get("duel_pack_cap") or 10)
     else:
-        title, body = "%s a joué ton défi : match nul %d–%d" % (who, mine, theirs), "Ta mise de %d crédits t'est rendue%s." % (stake, extra if bonus else " et tu reçois un pack classique")
+        prize = None
+    try:                                                       # Elo gagné ou perdu par le créateur du défi
+        before, after = int(result["elo_defender_before"]), int(result["elo_defender_after"])
+        elo = " Elo %d → %d (%s%d)." % (before, after, "+" if after >= before else "−", abs(after - before))
+    except (KeyError, TypeError, ValueError):
+        elo = ""
+    if result["result"] == "défaite":       # le challenger a perdu : le créateur gagne
+        title, body = "%s a joué ton défi : victoire %d–%d ! 🏆" % (who, mine, theirs), "Tu gagnes %d crédits et %s." % (stake, prize or "un pack match")
+    elif result["result"] == "victoire":
+        title, body = "%s a joué ton défi : défaite %d–%d" % (who, mine, theirs), "Tu perds ta mise de %d crédits%s. Une revanche ?" % (stake, (", " + prize) if prize else " mais tu reçois un pack classique")
+    else:
+        title, body = "%s a joué ton défi : match nul %d–%d" % (who, mine, theirs), "Ta mise de %d crédits t'est rendue%s." % (stake, (", " + prize) if prize else " et tu reçois un pack classique")
+    body += elo
     ref = result.get("referee") or {}
     if ref.get("challenger") or ref.get("defender"):        # des enveloppes ont été mises : on les révèle maintenant
         mine_bid, their_bid = ref.get("defender", 0), ref.get("challenger", 0)

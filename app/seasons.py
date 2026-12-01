@@ -153,8 +153,9 @@ def standings(db: Session, key: str) -> list:
     for d in db.query(Duel).filter(Duel.created_at >= start, Duel.created_at < end).order_by(Duel.created_at, Duel.id).all():
         for uid, mine, theirs, after in ((d.challenger_id, d.score_challenger, d.score_defender, d.elo_challenger_after),
                                          (d.defender_id, d.score_defender, d.score_challenger, d.elo_defender_after)):
-            a = acc.setdefault(uid, {"matches": 0, "wins": 0, "draws": 0, "losses": 0, "elo": ELO_START})
+            a = acc.setdefault(uid, {"matches": 0, "wins": 0, "draws": 0, "losses": 0, "elo": ELO_START, "goal_diff": 0})
             a["matches"] += 1
+            a["goal_diff"] += (mine or 0) - (theirs or 0)
             a["wins"] += int(mine > theirs)
             a["draws"] += int(mine == theirs)
             a["losses"] += int(mine < theirs)
@@ -310,6 +311,23 @@ def past_seasons(db: Session = Depends(get_db)):
         out.setdefault(r.season, {"key": r.season, "label": label_of(r.season), "podium": []})["podium"].append(
             {"rank": r.rank, "medal": MEDALS[r.rank], "pseudo": r.pseudo, "elo": r.elo, "matches": r.matches, "wins": r.wins})
     return list(out.values())
+
+
+_KEY_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
+
+
+@router.get("/duel/seasons/{key}/standings")
+def season_standings(key: str, db: Session = Depends(get_db)):
+    """Le classement COMPLET d'une saison terminée (branche titres-notifs-saisons, 01/12/2026, demandé par Théo), recalculé à partir
+    des matchs 1v1 du mois, comme pendant la saison (comptes de test exclus ; un compte supprimé n'y est plus). Le podium officiel
+    (`season_results`, trophées) donne les médailles ; « classé » = au moins MIN_MATCHES matchs."""
+    if not _KEY_RE.match(key or "") or key >= current_key():
+        raise HTTPException(404, "Saison inconnue ou pas encore terminée")
+    medals = {r.user_id: r.rank for r in db.query(SeasonResult).filter_by(season=key).all()}
+    rows = standings(db, key)
+    return {"key": key, "label": label_of(key), "min_matches": MIN_MATCHES,
+            "standings": [{**{k: v for k, v in r.items() if k != "user_id"}, "medal": MEDALS.get(medals.get(r["user_id"])), "division": _div(r["elo"])}
+                          for r in rows]}
 
 
 # ------------------------------------------------------------------ administration
