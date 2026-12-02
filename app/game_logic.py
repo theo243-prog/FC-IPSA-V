@@ -72,6 +72,7 @@ PACK_TYPES = {
 
 # Packs du shop limités par jour (heure de Paris, compteur du jour « shop_<pack> » de missions.daily_count) : seulement le pack match.
 SHOP_DAILY_MAX = {"match": 3}
+SHOP_MAX_QTY = 50                       # packs du même type achetés en un clic au plus (branche `shop-quantite`, 02/12/2026)
 
 # Plus aucun craft automatique : les doublons ne servent qu'à être revendus ou à remplir la jauge de la carte secrète.
 

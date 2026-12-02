@@ -66,6 +66,26 @@ c.post("/shop/buy", json={"item": "pack_match"}, headers=H)
 ok(U("pmsa").credits == cr - events.shop_price(db, 75), "payé au prix réduit")
 ok(c.post("/admin/event", json={"kind": "free_pack", "pack": "match", "per_day": 1, "start_in_hours": 0, "duration_hours": 2}, headers=A).status_code == 422, "le pack match reste hors des packs gratuits du jour")
 
+print("7) PLUSIEURS PACKS EN UN CLIC (branche shop-quantite)")
+Q = mk("pmsq", 100000)
+unit = lambda k: next(x for x in c.get("/shop/items", headers=Q).json() if x["pack_type"] == k)["price"]
+u = U("pmsq"); t0, cr0 = u.pack_state.shop_pack_tokens, u.credits
+r = c.post("/shop/buy", json={"item": "pack_classique", "quantity": 5}, headers=Q)
+u = U("pmsq")
+ok(r.status_code == 200 and r.json()["quantity"] == 5 and r.json()["paid"] == 5 * unit("classique"), "5 packs classiques d'un coup : payé 5 × le prix (%s)" % r.json())
+ok(u.pack_state.shop_pack_tokens == t0 + 5 and u.credits == cr0 - 5 * unit("classique"), "5 packs de plus, crédits retirés une fois")
+m0 = u.pack_state.match_pack_tokens
+r = c.post("/shop/buy", json={"item": "pack_match", "quantity": 4}, headers=Q)
+ok(r.status_code == 400 and "3" in r.json()["detail"] and U("pmsq").pack_state.match_pack_tokens == m0, "4 packs match d'un coup : refusé (3 par jour), rien ne bouge — %s" % r.json().get("detail"))
+r = c.post("/shop/buy", json={"item": "pack_match", "quantity": 3}, headers=Q)
+ok(r.status_code == 200 and U("pmsq").pack_state.match_pack_tokens == m0 + 3 and item(Q)["left_today"] == 0, "3 packs match d'un coup : acceptés, plus rien aujourd'hui")
+for bad in (0, -2, 51):
+    ok(c.post("/shop/buy", json={"item": "pack_classique", "quantity": bad}, headers=Q).status_code == 400, "quantité %d refusée" % bad)
+R = mk("pmsr", 20)          # promotion -20 % encore en cours : 3 classiques = 24 > 20, 1 classique = 8
+r = c.post("/shop/buy", json={"item": "pack_classique", "quantity": 3}, headers=R)
+ok(r.status_code == 400 and "crédits" in r.json()["detail"] and U("pmsr").credits == 20 and U("pmsr").pack_state.shop_pack_tokens == 0, "pas assez pour 3 : tout ou rien, rien retiré")
+ok(c.post("/shop/buy", json={"item": "pack_classique"}, headers=R).status_code == 200, "sans quantité : 1 pack, comme avant")
+
 print()
 print("RÉSULTAT :", "TOUT EST VERT" if not FAILS else "%d ÉCHEC(S)" % len(FAILS))
 raise SystemExit(1 if FAILS else 0)

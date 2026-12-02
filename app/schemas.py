@@ -34,6 +34,7 @@ class CreateListingRequest(BaseModel):
 
 class BuyShopItemRequest(BaseModel):
     item: str
+    quantity: int = 1                     # plusieurs packs du même type en un clic (1 à game_logic.SHOP_MAX_QTY), tout ou rien
 
 
 # ------------------------------------------------------- Équipes & duels -----

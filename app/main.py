@@ -880,21 +880,29 @@ def shop_buy(payload: schemas.BuyShopItemRequest, user: User = Depends(get_curre
         raise HTTPException(status_code=404, detail="Article inconnu")
     if not game_logic.pack_available(game_logic.tier_card_counts(db), pack_type):
         raise HTTPException(status_code=400, detail="Ce pack n'est pas encore disponible cette saison")
-    price = events.shop_price(db, spec["price"])
+    qty = int(payload.quantity)
+    if qty < 1 or qty > game_logic.SHOP_MAX_QTY:
+        raise HTTPException(status_code=400, detail="Tu peux acheter de 1 à %d packs d'un coup" % game_logic.SHOP_MAX_QTY)
+    unit = events.shop_price(db, spec["price"])
+    price = unit * qty                                       # tout ou rien : le même prix unitaire (promotion comprise) pour chaque pack
     daily = _shop_daily(db, user, pack_type)
     if daily is not None and daily["left_today"] <= 0:
         raise HTTPException(status_code=400, detail="Tu as déjà acheté tes %d %s aujourd'hui, reviens demain" % (daily["daily_max"], spec["label"].replace("Pack ", "packs ")))
+    if daily is not None and qty > daily["left_today"]:
+        raise HTTPException(status_code=400, detail="Tu ne peux plus en acheter que %d aujourd'hui (%d par jour)" % (daily["left_today"], daily["daily_max"]))
     if user.credits < price:
-        raise HTTPException(status_code=400, detail="Pas assez de crédits")
-    credit_log.add(user, -price, "Shop", spec.get("label") or ("pack " + pack_type))
+        raise HTTPException(status_code=400, detail="Pas assez de crédits" + (" (il en faut %d)" % price if qty > 1 else ""))
+    label = spec.get("label") or ("pack " + pack_type)
+    credit_log.add(user, -price, "Shop", label + (" ×%d" % qty if qty > 1 else ""))
     if daily is not None:
-        missions.daily_add(db, user, "shop_" + pack_type)
+        missions.daily_add(db, user, "shop_" + pack_type, qty)
     field = spec["token_field"]
-    setattr(user.pack_state, field, getattr(user.pack_state, field) + 1)
+    setattr(user.pack_state, field, getattr(user.pack_state, field) + qty)
     db.commit()
     return {
         "credits_total": user.credits,
         "pack_type": pack_type,
+        "quantity": qty, "paid": price,
         "pack_tokens": pack_tokens_out(user),
         "shop_pack_tokens": user.pack_state.shop_pack_tokens,
     }
