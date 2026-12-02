@@ -1057,6 +1057,29 @@
   .upcoming-date span{font-size:11px;color:var(--text-muted);text-transform:capitalize;}
   .upcoming-main{flex:1;font-size:13.5px;}
   .upcoming-meta{font-size:11.5px;color:var(--text-muted);margin-top:2px;}
+  .lineup-btn{margin-top:6px;}
+  .lineup-box{margin-top:10px;}
+  .lineup-pitch{position:relative;border-radius:14px;padding:14px 6px 10px;display:flex;flex-direction:column;gap:12px;overflow:hidden;
+    background:repeating-linear-gradient(180deg,#2f7d3b 0 34px,#2a7235 34px 68px);box-shadow:inset 0 0 0 2px rgba(255,255,255,.35);}
+  .lineup-pitch::before{content:"";position:absolute;left:50%;top:50%;width:84px;height:84px;margin:-42px 0 0 -42px;border:2px solid rgba(255,255,255,.3);border-radius:50%;pointer-events:none;}
+  .lineup-pitch::after{content:"";position:absolute;left:0;right:0;top:50%;border-top:2px solid rgba(255,255,255,.3);pointer-events:none;}
+  .lineup-formation{position:absolute;top:6px;left:10px;font-size:11px;font-weight:800;color:#fff;opacity:.85;z-index:1;}
+  .lineup-row{position:relative;z-index:1;display:flex;justify-content:space-around;align-items:flex-start;}
+  .lu-p{display:flex;flex-direction:column;align-items:center;width:64px;min-width:0;text-align:center;background:none;border:0;padding:0;color:#fff;font:inherit;}
+  .lu-p.has-card{cursor:pointer;}
+  .lu-av{position:relative;width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,.92);border:2px solid #fff;overflow:visible;display:flex;align-items:center;justify-content:center;font-weight:800;color:#2a7235;font-size:16px;}
+  .lu-av img{width:100%;height:100%;border-radius:50%;object-fit:cover;object-position:50% 12%;}
+  .lu-renfort .lu-av{background:rgba(255,255,255,.55);border-style:dashed;}
+  .lu-cap{position:absolute;right:-6px;top:-4px;background:#f5c542;color:#3b2a00;border-radius:50%;width:17px;height:17px;font-size:10px;font-weight:900;display:flex;align-items:center;justify-content:center;}
+  .lu-name{margin-top:3px;font-size:11px;font-weight:700;line-height:1.15;max-width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.6);}
+  .lu-tag{font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.03em;background:rgba(0,0,0,.35);border-radius:4px;padding:0 4px;margin-top:2px;}
+  .lineup-bench-title{font-size:12px;font-weight:800;color:var(--text-muted);margin:10px 0 6px;}
+  .lineup-bench{display:flex;flex-wrap:wrap;gap:6px;}
+  .lu-b{display:flex;align-items:center;gap:6px;background:var(--bg-sunk);border:1px solid var(--border);border-radius:999px;padding:3px 10px 3px 3px;font-size:12px;font-weight:600;color:var(--text);font-family:inherit;}
+  .lu-b.has-card{cursor:pointer;}
+  .lu-b .lu-av{width:24px;height:24px;font-size:11px;border-width:1px;border-color:var(--border);}
+  .lu-b .lu-tag{background:var(--bg);color:var(--text-muted);}
+  @media (max-width:380px){ .lu-p{width:54px;} .lu-name{max-width:54px;font-size:10px;} .lu-av{width:36px;height:36px;} }
   .upcoming-badge{display:inline-block;background:var(--accent);color:var(--accent-text);border-radius:6px;font-size:10.5px;font-weight:800;padding:1px 6px;margin-left:6px;}
   .stats-scroll{max-height:340px;overflow-y:auto;}
   table.pstats{width:100%;border-collapse:collapse;font-size:13px;}
@@ -2780,7 +2803,7 @@
   })();
 
   // ---------- Numéro de version : « Site » (cette page) et « Serveur » doivent afficher le MÊME numéro ----------
-  const SITE_VERSION = '2026.12.02.3';
+  const SITE_VERSION = '2026.12.02.4';
   (async function showVersions(){
     const el = document.getElementById('siteVersionText'); if (!el) return;
     let srv = null; try { srv = (await (await fetch(API_BASE + '/version')).json()).version; } catch(e) { srv = null; }
@@ -5072,11 +5095,33 @@
         const meta = [d.toLocaleDateString('fr-FR', { weekday: 'long' }), u.time, u.location].filter(Boolean).map(escapeHtml).join(' · ');
         const badge = isToday ? '<span class="upcoming-badge">Aujourd\'hui</span>' : (past ? '<span class="upcoming-badge" style="background:var(--bg-sunk);color:var(--text-muted);">Résultat à venir</span>' : '');
         return '<div class="upcoming-row"><div class="upcoming-date"><b>' + d.getDate() + '</b><span>' + d.toLocaleDateString('fr-FR', { month: 'short' }) + '</span></div>' +
-          '<div class="upcoming-main"><b>FC IPSA V — ' + escapeHtml(u.opponent) + '</b>' + badge + '<div class="upcoming-meta">' + meta + '</div>' + pronoLine(u) + '</div></div>';
+          '<div class="upcoming-main"><b>FC IPSA V — ' + escapeHtml(u.opponent) + '</b>' + badge + '<div class="upcoming-meta">' + meta + '</div>' + pronoLine(u) +
+          (u.lineup ? '<button type="button" class="btn-small lineup-btn" data-lineup="' + escapeHtml(u.id) + '" aria-expanded="false">📋 Voir la compo</button><div class="lineup-box" id="lineup-' + escapeHtml(u.id) + '" hidden></div>' : '') + '</div></div>';
       }).join('');
+      root.querySelectorAll('.lineup-btn').forEach(b => b.addEventListener('click', () => {
+        const box = byId('lineup-' + b.dataset.lineup), open = box.hidden;
+        if (open && !box.innerHTML) { box.innerHTML = lineupHTML(rows.find(x => x.id === b.dataset.lineup).lineup); box.querySelectorAll('.has-card').forEach(el => el.addEventListener('click', () => openPlayerDetail(el.dataset.name, 'commune'))); }
+        box.hidden = !open; b.setAttribute('aria-expanded', String(open)); b.textContent = open ? '📋 Masquer la compo' : '📋 Voir la compo';
+      }));
       root.querySelectorAll('.prono-btn').forEach(b => b.addEventListener('click', () => openProno(b.dataset.id)));
       root.querySelectorAll('.prono-del').forEach(b => b.addEventListener('click', () => removeProno(b.dataset.id)));
     } catch(e) { toast(e.message); }
+  }
+
+  // Compo d'un match réel : terrain (attaque en haut, gardien en bas, chaque ligne de gauche à droite) puis le banc.
+  function lineupHTML(L){
+    const av = p => '<span class="lu-av">' + (p.photo_url ? '<img src="' + escapeHtml(p.photo_url) + '" alt="" loading="lazy" onerror="this.remove()">' : escapeHtml((p.name || '?').charAt(0).toUpperCase())) + (p.captain ? '<span class="lu-cap" title="Capitaine">C</span>' : '') + '</span>';
+    const attrs = p => (p.renfort ? ' aria-label="' + escapeHtml(p.name) + ', renfort (pas de carte dans le jeu)"' : ' data-name="' + escapeHtml(p.name) + '" aria-label="' + escapeHtml(p.name) + (p.captain ? ', capitaine' : '') + ' : voir sa carte"');
+    const tag = p => p.renfort ? '<span class="lu-tag">Renfort</span>' : '';
+    const onPitch = p => '<button type="button" class="lu-p' + (p.renfort ? ' lu-renfort' : ' has-card') + '"' + attrs(p) + '>' + av(p) + '<span class="lu-name">' + escapeHtml(p.name) + '</span>' + tag(p) + '</button>';
+    const s = L.starters || [], rows = [[s[0]]];
+    let i = 1; (L.lines || []).forEach(n => { rows.push(s.slice(i, i + n)); i += n; });
+    if (i < s.length) rows.push(s.slice(i));
+    const pitch = '<div class="lineup-pitch" role="img" aria-label="Composition en ' + escapeHtml(L.formation || '') + '"><span class="lineup-formation">' + escapeHtml(L.formation || '') + '</span>' +
+      rows.slice().reverse().map(r => '<div class="lineup-row">' + r.filter(Boolean).map(onPitch).join('') + '</div>').join('') + '</div>';
+    const bench = (L.bench || []).length ? '<div class="lineup-bench-title">Banc (' + L.bench.length + ')</div><div class="lineup-bench">' +
+      L.bench.map(p => '<button type="button" class="lu-b' + (p.renfort ? ' lu-renfort' : ' has-card') + '"' + attrs(p) + '>' + av(p) + escapeHtml(p.name) + tag(p) + '</button>').join('') + '</div>' : '';
+    return pitch + bench;
   }
 
   async function loadPlayerStats(){

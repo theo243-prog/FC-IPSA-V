@@ -8,6 +8,8 @@ Ces textes sont publics : rien d'interne ni de réservé à l'administration.
 """
 
 ENTRIES = [
+    {"id": "2026-12-compo-match", "date": "2026-12-02", "category": "autre", "title": "📋 Les compos des matchs du club",
+     "text": "La composition des prochains matchs officiels (titulaires en formation et remplaçants) s'affiche dans l'onglet Actualité. Touche un joueur pour voir sa carte."},
     {"id": "2026-12-pack-match-shop", "date": "2026-12-02", "category": "économie", "title": "🛒 Le pack match arrive au shop",
      "text": "Le pack match, le seul où sortent les cartes spéciales, s'achète maintenant au shop pour 75 crédits, 3 fois par jour au maximum. Il garde les mêmes chances qu'en 1v1 : plus de rares et d'épiques qu'un pack classique, et une carte spéciale possible dans chaque pack. Les packs gagnés en 1v1 ne changent pas."},
     {"id": "2026-12-saisons-completes", "date": "2026-12-01", "category": "règles", "title": "📋 Classements complets des saisons et notifications plus claires",

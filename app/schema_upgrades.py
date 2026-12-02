@@ -13,6 +13,7 @@ NEW_TIER_VALUES = ["halloween", "noel", "saison", "ed1", "ed2", "ed3", "ed4", "e
 
 # (table, colonne, type SQL)
 NEW_COLUMNS = [
+    ("upcoming_matches", "lineup_json", "TEXT"),    # compo d'un match réel à venir (match_lineups.py)
     ("card_swaps", "give_qty", "INTEGER"),    # échange : exemplaires donnés (vide = 1)
     ("card_swaps", "want_qty", "INTEGER"),    # échange : exemplaires demandés (vide = 1)
     ("cards", "photo_size", "VARCHAR"),       # taille de la photo sur la carte (vide = classique, « maxi » = toute la carte)

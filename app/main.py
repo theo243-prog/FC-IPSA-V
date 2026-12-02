@@ -19,7 +19,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
 from .database import Base, engine, get_db, SessionLocal
-from . import game_logic, duel_engine, schemas, schemas_social, weekly, push, schema_upgrades, missions, profiles, challenges, offers, seasons, version, admin_page, welcome, sessions, collection_tools, admin_tools, avatars, cosmetics, chat, swaps, prono, tournament, battlepass, backup, events, auctions, referral, minigame, club, first_steps, shop_cosmetics, motm, card_levels, fatigue, inbox, changelog, ownership, numbered, club_auctions, tactic_trends, player_packs, shop_sounds, draft, duel_stats, features, pantheon, communaute, secret_achievements, dupe_upgrade, fatigue_gel, poppers, advent, all_cards as every_card, rename_player, edition_packs, draft_week, collection_bonus, presence, credit_log, divisions, photo_renames, admin_attempts
+from . import game_logic, duel_engine, schemas, schemas_social, weekly, push, schema_upgrades, missions, profiles, challenges, offers, seasons, version, admin_page, welcome, sessions, collection_tools, admin_tools, avatars, cosmetics, chat, swaps, prono, tournament, battlepass, backup, events, auctions, referral, minigame, club, first_steps, shop_cosmetics, motm, card_levels, fatigue, inbox, changelog, ownership, numbered, club_auctions, tactic_trends, player_packs, shop_sounds, draft, duel_stats, features, pantheon, communaute, secret_achievements, dupe_upgrade, fatigue_gel, poppers, advent, all_cards as every_card, rename_player, edition_packs, draft_week, collection_bonus, presence, credit_log, divisions, photo_renames, admin_attempts, match_lineups
 from sqlalchemy import or_, func
 from .models import (User, Card, Player, OwnedCard, PackState, Listing, Tier, Match, MatchGoal, MatchAssist,
                      Team, TeamSlot, Duel, MatchProposal, UpcomingMatch, MatchMoment, JobRun, PushSubscription, NotifPref, NotifState, PushOutbox, AppSetting, CardUsage)
@@ -87,6 +87,7 @@ app.include_router(player_packs.router)     # packs joueur du shop (une carte d'
 app.include_router(dupe_upgrade.router)     # 5 doublons d'une commune → la rare de la même personne
 app.include_router(divisions.router)        # divisions de saison 1v1 (Fer → Élite selon l'Elo)
 app.include_router(credit_log.router)       # historique des crédits (toucher ses crédits en haut du site)
+app.include_router(match_lineups.router)    # compo des matchs réels à venir (onglet Actualité)
 app.include_router(admin_page.router)      # la page d'administration (/admin-panel) et le numéro de version (/version)
 
 app.add_middleware(
@@ -491,10 +492,13 @@ def list_matches(db: Session = Depends(get_db)):
 @app.get("/matches/upcoming")
 def list_upcoming_matches(db: Session = Depends(get_db)):
     rows = db.query(UpcomingMatch).order_by(UpcomingMatch.date.asc()).all()
+    players = {p.id: p for p in db.query(Player).all()} if any(u.lineup_json for u in rows) else {}
     return [{
         "id": u.id, "date": u.date.date().isoformat(),
         "time": u.date.strftime("%H:%M") if (u.date.hour or u.date.minute) else None,
         "opponent": u.opponent, "location": u.location,
+        "lineup": match_lineups.public(db, u, players),          # compo publiée (None sinon)
+        "presents": match_lineups.presents(db, u, players),                    # joueurs du jeu de la compo (pré-remplissage de l'admin)
     } for u in rows]
 
 
