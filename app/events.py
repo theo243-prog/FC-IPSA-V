@@ -146,7 +146,7 @@ def admin_create(payload: EventRequest, db: Session = Depends(get_db)):
     if payload.kind not in KINDS:
         raise HTTPException(status_code=422, detail="Sorte inconnue : " + ", ".join(KINDS))
     spec = game_logic.PACK_TYPES.get(payload.pack)
-    if payload.kind == "free_pack" and (not spec or spec.get("price") is None):
+    if payload.kind == "free_pack" and (not spec or spec.get("price") is None or payload.pack == "match"):      # le pack match (en vente depuis le 02/12/2026) reste hors des packs gratuits
         raise HTTPException(status_code=422, detail="Pack inconnu (classique, rare, epique, legendaire, ultra)")
     params = {"shop_discount": {"percent": payload.percent}, "pass_double": {}, "free_pack": {"pack": payload.pack, "per_day": payload.per_day}, "elo_half": {}}[payload.kind]
     title = payload.title.strip() or {"shop_discount": ("Packs à moitié prix" if payload.percent == 50 else "Packs -%d %%" % payload.percent), "pass_double": "Points du Pass ×2",

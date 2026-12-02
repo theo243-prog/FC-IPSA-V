@@ -843,11 +843,21 @@ def play_duel_proposal(proposal_id: str, payload: schemas.TeamPayload, user: Use
 
 # --------------------------------------------------------------- Shop -----
 
+def _shop_daily(db, user, pack_type):
+    """La limite du jour d'un pack du shop (pack match : 3 par jour), ou None s'il n'en a pas."""
+    cap = game_logic.SHOP_DAILY_MAX.get(pack_type)
+    if cap is None:
+        return None
+    bought = missions.daily_count(db, user, "shop_" + pack_type) if user is not None else 0
+    return {"daily_max": cap, "bought_today": bought, "left_today": max(0, cap - bought)}
+
+
 @app.get("/shop/items")
-def shop_items(db: Session = Depends(get_db)):
+def shop_items(db: Session = Depends(get_db), user: Optional[User] = Depends(optional_user)):
     counts = game_logic.tier_card_counts(db)
     return [
         {
+            **(_shop_daily(db, user, key) or {}),
             "item": "pack_" + key,
             "pack_type": key,
             "label": spec["label"],
@@ -858,7 +868,7 @@ def shop_items(db: Session = Depends(get_db)):
             "available": game_logic.pack_available(counts, key),
         }
         for key, spec in game_logic.PACK_TYPES.items()
-        if spec["price"] is not None      # le pack match se gagne en 1v1, il ne s'achète pas
+        if spec["price"] is not None
     ]
 
 
@@ -871,9 +881,14 @@ def shop_buy(payload: schemas.BuyShopItemRequest, user: User = Depends(get_curre
     if not game_logic.pack_available(game_logic.tier_card_counts(db), pack_type):
         raise HTTPException(status_code=400, detail="Ce pack n'est pas encore disponible cette saison")
     price = events.shop_price(db, spec["price"])
+    daily = _shop_daily(db, user, pack_type)
+    if daily is not None and daily["left_today"] <= 0:
+        raise HTTPException(status_code=400, detail="Tu as déjà acheté tes %d %s aujourd'hui, reviens demain" % (daily["daily_max"], spec["label"].replace("Pack ", "packs ")))
     if user.credits < price:
         raise HTTPException(status_code=400, detail="Pas assez de crédits")
     credit_log.add(user, -price, "Shop", spec.get("label") or ("pack " + pack_type))
+    if daily is not None:
+        missions.daily_add(db, user, "shop_" + pack_type)
     field = spec["token_field"]
     setattr(user.pack_state, field, getattr(user.pack_state, field) + 1)
     db.commit()

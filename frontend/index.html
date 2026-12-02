@@ -2775,7 +2775,7 @@
   })();
 
   // ---------- Numéro de version : « Site » (cette page) et « Serveur » doivent afficher le MÊME numéro ----------
-  const SITE_VERSION = '2026.12.01.6';
+  const SITE_VERSION = '2026.12.02.1';
   (async function showVersions(){
     const el = document.getElementById('siteVersionText'); if (!el) return;
     let srv = null; try { srv = (await (await fetch(API_BASE + '/version')).json()).version; } catch(e) { srv = null; }
@@ -4876,10 +4876,12 @@
         const row = document.createElement('div'); row.className = 'shop-item';
         row.innerHTML = '<div><div class="shop-item-name">' + escapeHtml(item.label) + '</div>' +
           '<div class="shop-item-desc">' + escapeHtml(item.description) + '</div>' +
-          '<div class="shop-item-price">' + (item.discount ? '<s style="opacity:.6">' + item.base_price + '</s> ' + item.price + ' crédits <b class="disc">−' + item.discount + ' %</b>' : item.price + ' crédits') + '</div></div>';
+          '<div class="shop-item-price">' + (item.discount ? '<s style="opacity:.6">' + item.base_price + '</s> ' + item.price + ' crédits <b class="disc">−' + item.discount + ' %</b>' : item.price + ' crédits') + '</div>' +
+          (item.daily_max ? '<div class="shop-item-desc">' + item.daily_max + ' par jour · ' + (item.left_today > 0 ? 'encore ' + item.left_today + ' aujourd\'hui' : 'reviens demain') + '</div>' : '') + '</div>';
         const btn = document.createElement('button'); btn.className = 'btn-small';
-        btn.textContent = item.available ? 'Acheter' : 'Bientôt disponible';
-        btn.disabled = !item.available || !meInfo || meInfo.credits < item.price;
+        const capped = item.daily_max && item.left_today <= 0;          // pack match : 3 par jour
+        btn.textContent = !item.available ? 'Bientôt disponible' : capped ? 'Demain' : 'Acheter';
+        btn.disabled = !item.available || capped || !meInfo || meInfo.credits < item.price;
         btn.addEventListener('click', () => buyShopItem(item, btn));
         row.appendChild(btn);
         root.appendChild(row);
