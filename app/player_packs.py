@@ -66,6 +66,7 @@ class OwnedPlayerPack(Base):
 
 class BuyRequest(BaseModel):
     offer_id: str
+    quantity: int = 1                     # plusieurs packs de la même offre en un clic (1 à game_logic.SHOP_MAX_QTY), tout ou rien
 
 
 def _real_player_cards(db: Session, tiers) -> list:
@@ -151,7 +152,7 @@ def state_out(db: Session, user: User) -> dict:
             "prices": {"rare": RARE_PRICE, **PREMIUM_PRICES}}
 
 
-def buy(db: Session, user: User, offer_id: str) -> OwnedPlayerPack:
+def buy(db: Session, user: User, offer_id: str, quantity: int = 1) -> OwnedPlayerPack:
     day = game_logic.today_paris().isoformat()
     offer = db.query(PlayerPackOffer).filter_by(id=offer_id).first()
     if offer is None or offer.day != day:
@@ -160,14 +161,17 @@ def buy(db: Session, user: User, offer_id: str) -> OwnedPlayerPack:
         raise ValueError("Cette offre n'est plus disponible")
     db.query(User).filter_by(id=user.id).with_for_update().first()        # (deux clics en même temps : un seul passe)
     db.refresh(user)
+    qty = int(quantity)
+    if qty < 1 or qty > game_logic.SHOP_MAX_QTY:
+        raise ValueError("Tu peux acheter de 1 à %d packs d'un coup" % game_logic.SHOP_MAX_QTY)
     price = events.shop_price(db, offer.price)
-    if user.credits < price:
-        raise ValueError("Pas assez de crédits (il en faut %d)" % price)
-    credit_log.add(user, -price, "Pack joueur")
-    row = OwnedPlayerPack(user_id=user.id, card_id=offer.card_id, kind=offer.kind, price_paid=price)
-    db.add(row)
+    if user.credits < price * qty:
+        raise ValueError("Pas assez de crédits (il en faut %d)" % (price * qty))
+    credit_log.add(user, -price * qty, "Pack joueur", "×%d" % qty if qty > 1 else None)
+    rows = [OwnedPlayerPack(user_id=user.id, card_id=offer.card_id, kind=offer.kind, price_paid=price) for _ in range(qty)]      # un pack par ligne (remboursement pack par pack)
+    db.add_all(rows)
     db.commit()
-    return row
+    return rows[0]
 
 
 def open_for_user(db: Session, user: User, pack_id: Optional[str]) -> dict:
@@ -223,8 +227,8 @@ def get_player_packs(user: User = Depends(get_current_user), db: Session = Depen
 def buy_player_pack(payload: BuyRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     """Achète un pack joueur du jour (sans limite) : il va dans la réserve et s'ouvre dans l'onglet Packs."""
     try:
-        row = buy(db, user, payload.offer_id)
+        row = buy(db, user, payload.offer_id, payload.quantity)
     except ValueError as e:
         db.rollback()
         raise HTTPException(status_code=400, detail=str(e))
-    return {"status": "ok", "pack_id": row.id, "credits_total": user.credits, **state_out(db, user)}
+    return {"status": "ok", "pack_id": row.id, "quantity": payload.quantity, "credits_total": user.credits, **state_out(db, user)}

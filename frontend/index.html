@@ -2780,7 +2780,7 @@
   })();
 
   // ---------- Numéro de version : « Site » (cette page) et « Serveur » doivent afficher le MÊME numéro ----------
-  const SITE_VERSION = '2026.12.02.2';
+  const SITE_VERSION = '2026.12.02.3';
   (async function showVersions(){
     const el = document.getElementById('siteVersionText'); if (!el) return;
     let srv = null; try { srv = (await (await fetch(API_BASE + '/version')).json()).version; } catch(e) { srv = null; }
@@ -4844,6 +4844,29 @@
 
   // ---------- Shop ----------
   // ---------- Shop : packs joueur du jour (une carte d'un joueur garantie, mêmes offres pour tous, changées à minuit) ----------
+  // Compteur − / + et bouton « Acheter N · total » d'un article du shop : borné par la limite du jour (limit), les crédits et 50.
+  function qtyBuyBox(o){
+    const maxQ = Math.max(1, Math.min(o.limit == null ? 50 : o.limit, Math.floor(o.credits / Math.max(1, o.unit)), 50));
+    const box = document.createElement('div'); box.className = 'shop-buy';
+    const btn = document.createElement('button'); btn.className = 'btn-small';
+    let qty = 1;
+    const stepper = document.createElement('div'); stepper.className = 'qty-step';
+    stepper.innerHTML = '<button type="button" class="qty-btn" data-d="-1" aria-label="Un de moins">−</button><span class="qty-val" aria-live="polite">1</span><button type="button" class="qty-btn" data-d="1" aria-label="Un de plus">+</button>';
+    const sync = () => {
+      stepper.querySelector('.qty-val').textContent = qty;
+      stepper.querySelector('[data-d="-1"]').disabled = qty <= 1;
+      stepper.querySelector('[data-d="1"]').disabled = qty >= maxQ;
+      btn.textContent = o.blocked || (qty > 1 ? 'Acheter ' + qty + ' · ' + qty * o.unit + ' cr.' : 'Acheter');
+    };
+    stepper.querySelectorAll('.qty-btn').forEach(b => b.addEventListener('click', () => { qty = Math.max(1, Math.min(maxQ, qty + Number(b.dataset.d))); sync(); }));
+    btn.disabled = !!o.blocked || o.credits < o.unit;
+    if (!o.blocked && o.credits < o.unit) btn.title = 'Pas assez de crédits';
+    btn.addEventListener('click', () => o.onBuy(qty, btn));
+    if (!o.blocked && maxQ > 1) box.appendChild(stepper);
+    box.appendChild(btn); sync();
+    return box;
+  }
+
   async function loadPlayerPacks(){
     const root = document.getElementById('playerPacksEl'); if (!root) return;
     let d; try { d = await api('/shop/player-packs'); } catch(e) { root.innerHTML = ''; return; }
@@ -4856,17 +4879,16 @@
       row.innerHTML = '<div><div class="shop-item-name">' + (o.kind === 'premium' ? '⭐ ' : '') + 'Pack ' + escapeHtml(o.player_name) + '<span class="pp-tier">' + escapeHtml(tierLabel(o.tier)) + ' garantie</span></div>' +
         '<div class="shop-item-desc">La carte ' + escapeHtml(tierLabel(o.tier).toLowerCase()) + ' de ' + escapeHtml(o.player_name) + ' + 2 cartes aux chances classiques</div>' +
         '<div class="shop-item-price">' + (o.discount ? '<s style="opacity:.6">' + o.base_price + '</s> ' + o.price + ' crédits <b class="disc">−' + o.discount + ' %</b>' : o.price + ' crédits') + '</div></div>';
-      const btn = document.createElement('button'); btn.className = 'btn-small'; btn.textContent = 'Acheter';
-      btn.disabled = credits < o.price; if (btn.disabled) btn.title = 'Pas assez de crédits';
-      btn.addEventListener('click', () => buyPlayerPack(o, btn));
-      row.appendChild(btn); root.appendChild(row);
+      row.appendChild(qtyBuyBox({ unit: o.price, credits: credits, limit: null, blocked: '', onBuy: (qty, btn) => buyPlayerPack(o, btn, qty) }));
+      root.appendChild(row);
     });
   }
-  async function buyPlayerPack(o, btn){
+  async function buyPlayerPack(o, btn, qty){
+    qty = qty || 1;
     try {
       btn.disabled = true;
-      await api('/shop/player-packs/buy', { method: 'POST', body: JSON.stringify({ offer_id: o.id }) });
-      toast('Pack ' + o.player_name + ' acheté — à ouvrir dans l\'onglet Packs');
+      await api('/shop/player-packs/buy', { method: 'POST', body: JSON.stringify({ offer_id: o.id, quantity: qty }) });
+      toast((qty > 1 ? qty + ' × Pack ' + o.player_name + ' achetés' : 'Pack ' + o.player_name + ' acheté') + ' — à ouvrir dans l\'onglet Packs');
       await refreshMe(); loadShop();
     } catch(e) { toast(e.message); btn.disabled = false; }
   }
@@ -4883,25 +4905,9 @@
           '<div class="shop-item-desc">' + escapeHtml(item.description) + '</div>' +
           '<div class="shop-item-price">' + (item.discount ? '<s style="opacity:.6">' + item.base_price + '</s> ' + item.price + ' crédits <b class="disc">−' + item.discount + ' %</b>' : item.price + ' crédits') + '</div>' +
           (item.daily_max ? '<div class="shop-item-desc">' + item.daily_max + ' par jour · ' + (item.left_today > 0 ? 'encore ' + item.left_today + ' aujourd\'hui' : 'reviens demain') + '</div>' : '') + '</div>';
-        const btn = document.createElement('button'); btn.className = 'btn-small';
         const capped = item.daily_max && item.left_today <= 0;          // pack match : 3 par jour
-        const maxQ = Math.max(1, Math.min(item.daily_max ? item.left_today : 50, Math.floor(((meInfo && meInfo.credits) || 0) / Math.max(1, item.price)), 50));      // combien d'un coup (limite du jour, crédits, 50 au plus)
-        const box = document.createElement('div'); box.className = 'shop-buy';
-        let qty = 1;
-        const stepper = document.createElement('div'); stepper.className = 'qty-step';
-        stepper.innerHTML = '<button type="button" class="qty-btn" data-d="-1" aria-label="Un de moins">−</button><span class="qty-val" aria-live="polite">1</span><button type="button" class="qty-btn" data-d="1" aria-label="Un de plus">+</button>';
-        const sync = () => {
-          stepper.querySelector('.qty-val').textContent = qty;
-          stepper.querySelector('[data-d="-1"]').disabled = qty <= 1;
-          stepper.querySelector('[data-d="1"]').disabled = qty >= maxQ;
-          btn.textContent = !item.available ? 'Bientôt disponible' : capped ? 'Demain' : qty > 1 ? 'Acheter ' + qty + ' · ' + qty * item.price + ' cr.' : 'Acheter';
-        };
-        stepper.querySelectorAll('.qty-btn').forEach(b => b.addEventListener('click', () => { qty = Math.max(1, Math.min(maxQ, qty + Number(b.dataset.d))); sync(); }));
-        btn.disabled = !item.available || capped || !meInfo || meInfo.credits < item.price;
-        btn.addEventListener('click', () => buyShopItem(item, btn, qty));
-        if (item.available && !capped && maxQ > 1) box.appendChild(stepper);
-        box.appendChild(btn); sync();
-        row.appendChild(box);
+        row.appendChild(qtyBuyBox({ unit: item.price, credits: (meInfo && meInfo.credits) || 0, limit: item.daily_max ? item.left_today : null,
+          blocked: !item.available ? 'Bientôt disponible' : capped ? 'Demain' : '', onBuy: (qty, btn) => buyShopItem(item, btn, qty) }));
         root.appendChild(row);
       });
     } catch(e) { toast(e.message); }
