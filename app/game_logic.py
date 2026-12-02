@@ -60,14 +60,18 @@ PACK_TYPES = {
               "token_field": "ultra_pack_tokens",
               "slots": [(1, "edition_min"), (3, "rare_plus"), (6, "toutes")],      # 19/11/2026 : plus d'épique garantie (avant : 1 épique, 1 gold+, 2 rare+, 6 classiques), le pack tombe tous les 20 matchs 1v1
               "description": "10 cartes : 6 aux probabilités classiques, 3 rares ou mieux, 1 gold, édition limitée ou mieux"},
-    # Récompense des matchs 1v1 : pas en vente (price None). Un peu mieux que le pack classique pour CHAQUE rareté
+    # Récompense des matchs 1v1, et en vente au shop depuis le 02/12/2026 (branche `packs-match-shop`, demandé par Théo, pour aider à avoir
+    # des spéciales) : 75 crédits, au plus SHOP_DAILY_MAX["match"] = 3 achats par jour. Un peu mieux que le pack classique pour CHAQUE rareté
     # (rare 26 contre 15, gold 10,64 contre 8,29, épique 2,5 contre 1,2, légendaire 0,3 contre 0,15), et le seul où sortent les spéciales (8).
     # Gold : 10 % des cartes pendant une édition limitée (10 / (1 - 0,06) = 10,64) ; la commune absorbe la différence (total 100).
-    "match": {"label": "Pack match", "price": None, "guaranteed": [],
+    "match": {"label": "Pack match", "price": 75, "guaranteed": [],
               "token_field": "match_pack_tokens",
               "weights": {"commune": 49.56, "rare": 26, "gold": 10.64, "speciale": 11, "epique": 2.5, "legendaire": 0.3},      # spéciale 11 (avant 8), la commune absorbe
               "description": "3 cartes avec un peu plus de chances de rares que le pack classique, et le seul pack où sortent les cartes spéciales"},
 }
+
+# Packs du shop limités par jour (heure de Paris, compteur du jour « shop_<pack> » de missions.daily_count) : seulement le pack match.
+SHOP_DAILY_MAX = {"match": 3}
 
 # Plus aucun craft automatique : les doublons ne servent qu'à être revendus ou à remplir la jauge de la carte secrète.
 
