@@ -8,6 +8,8 @@ Ces textes sont publics : rien d'interne ni de réservé à l'administration.
 """
 
 ENTRIES = [
+    {"id": "2026-12-compo-historique", "date": "2026-12-03", "category": "autre", "title": "📋 Les compos restent dans l'historique",
+     "text": "Après un match, sa compo reste visible dans l'historique de l'onglet Actualité, avec les buteurs ⚽, les passeurs décisifs (A), les cartons, le capitaine et la couronne 👑 de l'homme du match."},
     {"id": "2026-12-compo-match", "date": "2026-12-02", "category": "autre", "title": "📋 Les compos des matchs du club",
      "text": "La composition des prochains matchs officiels (titulaires en formation et remplaçants) s'affiche dans l'onglet Actualité. Touche un joueur pour voir sa carte."},
     {"id": "2026-12-pack-match-shop", "date": "2026-12-02", "category": "économie", "title": "🛒 Le pack match arrive au shop",

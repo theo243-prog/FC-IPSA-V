@@ -166,6 +166,7 @@ class Match(Base):
     epics_json = Column(Text, nullable=True)     # joueurs dont la carte épique a été créée PAR ce match
     stade = Column(String, nullable=True)        # nom du stade où le match a été joué
     stade_created = Column(Boolean, default=False)   # True si la carte du stade a été créée PAR ce match
+    compo_json = Column(Text, nullable=True)     # compo du match (match_lineups.py) : gardée depuis le match à venir ou ajoutée par l'admin
 
     motm_player = relationship("Player")
     moments = relationship("MatchMoment", cascade="all, delete-orphan")

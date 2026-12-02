@@ -472,6 +472,7 @@ def player_detail(player_name: str, tier: str = "commune", db: Session = Depends
 @app.get("/matches")
 def list_matches(db: Session = Depends(get_db)):
     matches = db.query(Match).order_by(Match.date.desc(), Match.created_at.desc()).all()
+    players = {p.id: p for p in db.query(Player).all()} if any(m.compo_json for m in matches) else {}
     return [
         {
             "id": m.id,
@@ -484,6 +485,7 @@ def list_matches(db: Session = Depends(get_db)):
             "homme_du_match": m.motm_player.name if m.motm_player else None,
             "buteurs": [{"player_name": g.player.name, "count": g.count} for g in m.goals],
             "passeurs": [{"player_name": a.player.name, "count": a.count} for a in m.assists],
+            "lineup": match_lineups.match_public(db, m, players),      # compo avec les badges (None sans compo)
         }
         for m in matches
     ]
@@ -1773,6 +1775,7 @@ def admin_record_match(payload: schemas.AdminRecordMatchRequest, db: Session = D
     for upcoming in db.query(UpcomingMatch).all():
         if upcoming.date.date() == match_date.date() and upcoming.opponent.strip().lower() == payload.opponent.strip().lower():
             prono.settle(db, upcoming.id, payload.score_us, payload.score_them)      # les pronostics de ce match sont réglés (cagnotte partagée)
+            match_lineups.to_match(upcoming, match)                                    # la compo reste dans l'historique
             db.delete(upcoming)
             removed_upcoming += 1
 

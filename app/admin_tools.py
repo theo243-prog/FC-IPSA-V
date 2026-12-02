@@ -78,6 +78,7 @@ def summarize(path: str, payload) -> str:
         if name == "run-weekly-specials": return "Cartes spéciales de la semaine%s" % (" (aperçu)" if p.get("dry_run", True) else "")
         if name == "record-match": return "Match enregistré : %s %s-%s" % (_s(p, "opponent"), _s(p, "score_us", 0), _s(p, "score_them", 0))
         if name == "delete-match": return "Match supprimé : %s (%s)" % (_s(p, "opponent"), _s(p, "date"))
+        if name == "match-lineup": return "Compo d'un match joué " + ("retirée" if p.get("remove") else "enregistrée")
         if name == "upcoming-lineup": return "Compo publiée%s" % (" (annoncée)" if p.get("announce") else "") if not p.get("remove") else "Compo retirée"
         if name == "add-upcoming-match": return "Match à venir : %s (%s)" % (_s(p, "opponent"), _s(p, "date"))
         if name == "delete-upcoming-match": return "Match à venir retiré : %s (%s)" % (_s(p, "opponent"), _s(p, "date"))

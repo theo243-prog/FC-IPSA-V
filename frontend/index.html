@@ -1059,7 +1059,7 @@
   .upcoming-meta{font-size:11.5px;color:var(--text-muted);margin-top:2px;}
   .lineup-btn{margin-top:6px;}
   .lineup-box{margin-top:10px;}
-  .lineup-pitch{position:relative;border-radius:14px;padding:14px 6px 10px;display:flex;flex-direction:column;gap:12px;overflow:hidden;
+  .lineup-pitch{position:relative;border-radius:14px;padding:24px 6px 10px;display:flex;flex-direction:column;gap:12px;overflow:hidden;
     background:repeating-linear-gradient(180deg,#2f7d3b 0 34px,#2a7235 34px 68px);box-shadow:inset 0 0 0 2px rgba(255,255,255,.35);}
   .lineup-pitch::before{content:"";position:absolute;left:50%;top:50%;width:84px;height:84px;margin:-42px 0 0 -42px;border:2px solid rgba(255,255,255,.3);border-radius:50%;pointer-events:none;}
   .lineup-pitch::after{content:"";position:absolute;left:0;right:0;top:50%;border-top:2px solid rgba(255,255,255,.3);pointer-events:none;}
@@ -1070,7 +1070,20 @@
   .lu-av{position:relative;width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,.92);border:2px solid #fff;overflow:visible;display:flex;align-items:center;justify-content:center;font-weight:800;color:#2a7235;font-size:16px;}
   .lu-av img{width:100%;height:100%;border-radius:50%;object-fit:cover;object-position:50% 12%;}
   .lu-renfort .lu-av{background:rgba(255,255,255,.55);border-style:dashed;}
-  .lu-cap{position:absolute;right:-6px;top:-4px;background:#f5c542;color:#3b2a00;border-radius:50%;width:17px;height:17px;font-size:10px;font-weight:900;display:flex;align-items:center;justify-content:center;}
+  .lu-arm{position:absolute;left:-7px;bottom:3px;background:#f5c542;color:#3b2a00;border-radius:3px;padding:0 3px;height:12px;line-height:12px;font-size:9px;font-weight:900;transform:rotate(-12deg);box-shadow:0 1px 2px rgba(0,0,0,.4);}
+  .lu-crown{position:absolute;top:-13px;left:50%;transform:translateX(-50%);font-size:15px;line-height:1;filter:drop-shadow(0 1px 1px rgba(0,0,0,.5));}
+  .lu-evs{display:flex;gap:2px;justify-content:center;align-items:center;flex-wrap:wrap;margin-top:2px;min-height:0;}
+  .lu-ev{display:inline-flex;align-items:center;font-size:11px;line-height:1;font-weight:800;}
+  .lu-ev b{font-size:9px;margin-left:1px;}
+  .lu-ast{background:#fff;color:#1d4fa3;border-radius:50%;width:14px;height:14px;justify-content:center;font-size:9px;}
+  .lu-ast + b, .lu-ast b{color:inherit;}
+  .lu-card{width:8px;height:11px;border-radius:2px;box-shadow:0 0 0 1px rgba(0,0,0,.25);}
+  .lu-card.y{background:#f7d21e;} .lu-card.r{background:#e0262b;}
+  .lu-b .lu-evs{margin:0 0 0 2px;}
+  .lu-b .lu-av{overflow:visible;}
+  .lu-b .lu-crown{font-size:11px;top:-9px;}
+  .lu-b .lu-arm{left:-5px;bottom:-2px;font-size:7px;height:9px;line-height:9px;padding:0 2px;}
+  .match-lineup-btn{margin-top:8px;}
   .lu-name{margin-top:3px;font-size:11px;font-weight:700;line-height:1.15;max-width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.6);}
   .lu-tag{font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.03em;background:rgba(0,0,0,.35);border-radius:4px;padding:0 4px;margin-top:2px;}
   .lineup-bench-title{font-size:12px;font-weight:800;color:var(--text-muted);margin:10px 0 6px;}
@@ -2803,7 +2816,7 @@
   })();
 
   // ---------- Numéro de version : « Site » (cette page) et « Serveur » doivent afficher le MÊME numéro ----------
-  const SITE_VERSION = '2026.12.02.4';
+  const SITE_VERSION = '2026.12.03.1';
   (async function showVersions(){
     const el = document.getElementById('siteVersionText'); if (!el) return;
     let srv = null; try { srv = (await (await fetch(API_BASE + '/version')).json()).version; } catch(e) { srv = null; }
@@ -5098,29 +5111,43 @@
           '<div class="upcoming-main"><b>FC IPSA V — ' + escapeHtml(u.opponent) + '</b>' + badge + '<div class="upcoming-meta">' + meta + '</div>' + pronoLine(u) +
           (u.lineup ? '<button type="button" class="btn-small lineup-btn" data-lineup="' + escapeHtml(u.id) + '" aria-expanded="false">📋 Voir la compo</button><div class="lineup-box" id="lineup-' + escapeHtml(u.id) + '" hidden></div>' : '') + '</div></div>';
       }).join('');
-      root.querySelectorAll('.lineup-btn').forEach(b => b.addEventListener('click', () => {
-        const box = byId('lineup-' + b.dataset.lineup), open = box.hidden;
-        if (open && !box.innerHTML) { box.innerHTML = lineupHTML(rows.find(x => x.id === b.dataset.lineup).lineup); box.querySelectorAll('.has-card').forEach(el => el.addEventListener('click', () => openPlayerDetail(el.dataset.name, 'commune'))); }
-        box.hidden = !open; b.setAttribute('aria-expanded', String(open)); b.textContent = open ? '📋 Masquer la compo' : '📋 Voir la compo';
-      }));
+      wireLineupButtons(root, rows);
       root.querySelectorAll('.prono-btn').forEach(b => b.addEventListener('click', () => openProno(b.dataset.id)));
       root.querySelectorAll('.prono-del').forEach(b => b.addEventListener('click', () => removeProno(b.dataset.id)));
     } catch(e) { toast(e.message); }
   }
 
+  // Boutons « 📋 Voir la compo » (matchs à venir et historique) : le terrain s'affiche sous le match, une seule fois construit.
+  function wireLineupButtons(root, rows){
+    root.querySelectorAll('.lineup-btn').forEach(b => b.addEventListener('click', () => {
+      const box = byId('lineup-' + b.dataset.lineup), open = box.hidden;
+      if (open && !box.innerHTML) { box.innerHTML = lineupHTML(rows.find(x => x.id === b.dataset.lineup).lineup); box.querySelectorAll('.has-card').forEach(el => el.addEventListener('click', () => openPlayerDetail(el.dataset.name, 'commune'))); }
+      box.hidden = !open; b.setAttribute('aria-expanded', String(open)); b.textContent = open ? '📋 Masquer la compo' : '📋 Voir la compo';
+    }));
+  }
+
   // Compo d'un match réel : terrain (attaque en haut, gardien en bas, chaque ligne de gauche à droite) puis le banc.
   function lineupHTML(L){
-    const av = p => '<span class="lu-av">' + (p.photo_url ? '<img src="' + escapeHtml(p.photo_url) + '" alt="" loading="lazy" onerror="this.remove()">' : escapeHtml((p.name || '?').charAt(0).toUpperCase())) + (p.captain ? '<span class="lu-cap" title="Capitaine">C</span>' : '') + '</span>';
-    const attrs = p => (p.renfort ? ' aria-label="' + escapeHtml(p.name) + ', renfort (pas de carte dans le jeu)"' : ' data-name="' + escapeHtml(p.name) + '" aria-label="' + escapeHtml(p.name) + (p.captain ? ', capitaine' : '') + ' : voir sa carte"');
+    const av = p => '<span class="lu-av">' + (p.photo_url ? '<img src="' + escapeHtml(p.photo_url) + '" alt="" loading="lazy" onerror="this.remove()">' : escapeHtml((p.name || '?').charAt(0).toUpperCase())) +
+      (p.motm ? '<span class="lu-crown" title="Homme du match">👑</span>' : '') + (p.captain ? '<span class="lu-arm" title="Capitaine">C</span>' : '') + '</span>';
+    const n = k => k > 1 ? '<b>' + k + '</b>' : '';
+    const evs = p => {          // badges d'un match joué : buts, passes décisives, cartons
+      const e = (p.goals ? '<span class="lu-ev" title="' + p.goals + ' but' + (p.goals > 1 ? 's' : '') + '">⚽' + n(p.goals) + '</span>' : '') +
+        (p.assists ? '<span class="lu-ev" title="' + p.assists + ' passe' + (p.assists > 1 ? 's' : '') + ' décisive' + (p.assists > 1 ? 's' : '') + '"><span class="lu-ev lu-ast">A</span>' + n(p.assists) + '</span>' : '') +
+        '<span class="lu-ev lu-card y" title="Carton jaune"></span>'.repeat(p.yellow || 0) + '<span class="lu-ev lu-card r" title="Carton rouge"></span>'.repeat(p.red || 0);
+      return e ? '<span class="lu-evs">' + e + '</span>' : '';
+    };
+    const evText = p => [p.motm && 'homme du match', p.goals && p.goals + ' but' + (p.goals > 1 ? 's' : ''), p.assists && p.assists + ' passe' + (p.assists > 1 ? 's' : '') + ' décisive' + (p.assists > 1 ? 's' : ''), p.yellow && 'carton jaune', p.red && 'carton rouge'].filter(Boolean).join(', ');
+    const attrs = p => (p.renfort ? ' aria-label="' + escapeHtml(p.name) + ', renfort (pas de carte dans le jeu)"' : ' data-name="' + escapeHtml(p.name) + '" aria-label="' + escapeHtml(p.name) + (p.captain ? ', capitaine' : '') + (evText(p) ? ', ' + evText(p) : '') + ' : voir sa carte"');
     const tag = p => p.renfort ? '<span class="lu-tag">Renfort</span>' : '';
-    const onPitch = p => '<button type="button" class="lu-p' + (p.renfort ? ' lu-renfort' : ' has-card') + '"' + attrs(p) + '>' + av(p) + '<span class="lu-name">' + escapeHtml(p.name) + '</span>' + tag(p) + '</button>';
+    const onPitch = p => '<button type="button" class="lu-p' + (p.renfort ? ' lu-renfort' : ' has-card') + '"' + attrs(p) + '>' + av(p) + '<span class="lu-name">' + escapeHtml(p.name) + '</span>' + tag(p) + evs(p) + '</button>';
     const s = L.starters || [], rows = [[s[0]]];
     let i = 1; (L.lines || []).forEach(n => { rows.push(s.slice(i, i + n)); i += n; });
     if (i < s.length) rows.push(s.slice(i));
     const pitch = '<div class="lineup-pitch" role="img" aria-label="Composition en ' + escapeHtml(L.formation || '') + '"><span class="lineup-formation">' + escapeHtml(L.formation || '') + '</span>' +
       rows.slice().reverse().map(r => '<div class="lineup-row">' + r.filter(Boolean).map(onPitch).join('') + '</div>').join('') + '</div>';
     const bench = (L.bench || []).length ? '<div class="lineup-bench-title">Banc (' + L.bench.length + ')</div><div class="lineup-bench">' +
-      L.bench.map(p => '<button type="button" class="lu-b' + (p.renfort ? ' lu-renfort' : ' has-card') + '"' + attrs(p) + '>' + av(p) + escapeHtml(p.name) + tag(p) + '</button>').join('') + '</div>' : '';
+      L.bench.map(p => '<button type="button" class="lu-b' + (p.renfort ? ' lu-renfort' : ' has-card') + '"' + attrs(p) + '>' + av(p) + escapeHtml(p.name) + tag(p) + evs(p) + '</button>').join('') + '</div>' : '';
     return pitch + bench;
   }
 
@@ -5158,8 +5185,10 @@
         return '<div class="match-card">' +
           '<div class="match-header"><div><div class="match-score">FC IPSA V ' + m.score_us + ' — ' + m.score_them + ' ' + escapeHtml(m.opponent) + '</div></div><div class="match-date">' + dateStr + '</div></div>' +
           stadeHTML + scorersHTML + assistsHTML + momentsHTML + motmHTML +
+          (m.lineup ? '<button type="button" class="btn-small lineup-btn match-lineup-btn" data-lineup="' + escapeHtml(m.id) + '" aria-expanded="false">📋 Voir la compo</button><div class="lineup-box" id="lineup-' + escapeHtml(m.id) + '" hidden></div>' : '') +
         '</div>';
       }).join('');
+      wireLineupButtons(root, matches);
     } catch(e) { toast(e.message); }
   }
 
