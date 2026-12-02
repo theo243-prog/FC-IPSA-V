@@ -65,9 +65,35 @@ c.post("/admin/rename-player", json={"old_name": old + " Nouveau", "new_name": o
 
 print("6) RETIRER, PUIS MATCH ENREGISTRÉ")
 ok(post(remove=True).status_code == 200 and up()["lineup"] is None, "compo retirée")
-post()
-r = c.post("/admin/record-match", json={"date": "2030-05-04", "opponent": "Les Renards", "score_us": 2, "score_them": 1, "lineup": up()["presents"]}, headers=A)
-ok(r.status_code == 200 and not any(u["opponent"] == "Les Renards" for u in c.get("/matches/upcoming").json()), "résultat enregistré : le match à venir et sa compo disparaissent")
+post(captain=real[0])
+r = c.post("/admin/record-match", json={"date": "2030-05-04", "opponent": "Les Renards", "score_us": 3, "score_them": 1, "lineup": up()["presents"],
+           "buteurs": [{"player_name": real[2], "count": 2}, {"player_name": real[3], "count": 1}], "passeurs": [{"player_name": real[4], "count": 1}],
+           "cartons_jaunes": [real[5]], "cartons_rouges": [real[6]], "homme_du_match": real[2]}, headers=A)
+ok(r.status_code == 200 and not any(u["opponent"] == "Les Renards" for u in c.get("/matches/upcoming").json()), "résultat enregistré : le match n'est plus à venir")
+
+print("7) LA COMPO RESTE DANS L'HISTORIQUE, AVEC LES BADGES (branche compo-historique)")
+played = lambda opp: next(m for m in c.get("/matches").json() if m["opponent"] == opp)
+L = played("Les Renards")["lineup"]
+ok(L and L["formation"] == "4-4-2" and len(L["starters"]) == 11 and len(L["bench"]) == len(bench), "compo gardée sur le match joué")
+S = {p["name"]: p for p in L["starters"]}
+ok(S[real[2]]["goals"] == 2 and S[real[2]]["motm"] and S[real[3]]["goals"] == 1, "buteurs (2 buts, 1 but) et homme du match")
+ok(S[real[4]]["assists"] == 1 and S[real[5]]["yellow"] == 1 and S[real[6]]["red"] == 1, "passe décisive, carton jaune, carton rouge")
+ok(S[real[0]]["captain"] and sum(p["motm"] for p in L["starters"] + L["bench"] if not p["renfort"]) == 1, "capitaine gardé, une seule couronne")
+ok("goals" not in S["Jean Renfort"] and S["Jean Renfort"]["renfort"], "un renfort n'a pas de badge")
+ok(all("player_id" not in p for p in L["starters"]), "pas d'identifiant interne dans la réponse publique")
+
+print("8) COMPO AJOUTÉE À UN MATCH DÉJÀ JOUÉ")
+c.post("/admin/record-match", json={"date": "2030-04-01", "opponent": "Vieux Club", "score_us": 1, "score_them": 0, "buteurs": [{"player_name": real[7], "count": 1}]}, headers=A)
+mid = played("Vieux Club")["id"]
+ok(played("Vieux Club")["lineup"] is None, "un ancien match n'a pas de compo")
+mpost = lambda **kw: c.post("/admin/match-lineup", json=dict({"match_id": mid, "formation": "3-5-2", "starters": real[:10] + ["Invité"], "bench": []}, **kw), headers=A)
+ok(c.post("/admin/match-lineup", json={"match_id": mid, "starters": real[:11]}).status_code in (401, 403), "sans clé admin : refusé")
+ok(mpost(starters=real[:5]).status_code == 400 and c.post("/admin/match-lineup", json={"match_id": "x", "starters": real[:11]}, headers=A).status_code == 404, "compo invalide ou match inconnu : refusés")
+r = mpost()
+L = played("Vieux Club")["lineup"]
+ok(r.status_code == 200 and r.json()["renforts"] == ["Invité"] and L["lines"] == [3, 5, 2], "compo ajoutée (3-5-2), renfort signalé")
+ok(next(p for p in L["starters"] if p["name"] == real[7])["goals"] == 1, "les badges viennent du match enregistré")
+ok(mpost(remove=True).status_code == 200 and played("Vieux Club")["lineup"] is None, "compo retirée")
 
 print()
 print("RÉSULTAT :", "TOUT EST VERT" if not FAILS else "%d ÉCHEC(S)" % len(FAILS))

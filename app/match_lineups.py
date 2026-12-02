@@ -8,8 +8,11 @@ dans l'onglet Actualité (terrain vu de haut, puis le banc).
 - Un nom qui correspond à un vrai joueur du jeu (`card_kind == "joueur"`, sans tenir compte des majuscules) est relié à sa
   fiche par son identifiant : son nom et sa photo suivent un renommage. Les autres noms sont des RENFORTS externes : affichés
   avec leur nom et un badge, sans carte, rien n'est créé.
-- La compo part avec le match à venir quand le résultat est enregistré (la ligne `upcoming_matches` est supprimée) ;
-  le formulaire « Enregistrer un match joué » de l'admin se pré-remplit avec ses joueurs (sans les renforts).
+- Quand le résultat est enregistré, la compo est recopiée sur le match joué (`Match.compo_json`, branche `compo-historique`)
+  et reste dans l'historique ; le formulaire « Enregistrer un match joué » de l'admin se pré-remplit avec ses joueurs
+  (sans les renforts). Une compo s'ajoute aussi à un match déjà joué (`POST /admin/match-lineup`).
+- Sur un match joué, chaque joueur du jeu porte ses badges, lus dans le match enregistré : buts, passes décisives,
+  cartons jaunes / rouges, homme du match (`Match.motm_player_id`). Un renfort n'en a jamais.
 """
 import json
 import re
@@ -21,7 +24,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from .database import get_db
-from .models import Player, UpcomingMatch
+from .models import Match, Player, UpcomingMatch
 from .common import require_admin
 from . import game_logic, chat, push
 
@@ -41,6 +44,16 @@ class LineupRequest(BaseModel):
     captain: Optional[str] = None     # un des titulaires (facultatif)
     announce: bool = False            # notification à tous et message du chat
     remove: bool = False              # retirer la compo de ce match
+
+
+class MatchLineupRequest(BaseModel):
+    """Compo d'un match déjà joué (pas d'annonce)."""
+    match_id: str
+    formation: str = "4-4-2"
+    starters: List[str] = []
+    bench: List[str] = []
+    captain: Optional[str] = None
+    remove: bool = False
 
 
 def formation_lines(formation: str) -> List[int]:
@@ -94,16 +107,23 @@ def build(db: Session, payload: LineupRequest) -> dict:
     return {"formation": formation, "starters": st, "bench": [entry(n) for n in bench], "captain": cap_name}
 
 
-def _load(u: UpcomingMatch) -> Optional[dict]:
+def _load(text) -> Optional[dict]:
     try:
-        return json.loads(u.lineup_json) if u.lineup_json else None
+        return json.loads(text) if text else None
     except (TypeError, ValueError):
         return None
 
 
 def public(db: Session, u: UpcomingMatch, players: dict = None) -> Optional[dict]:
-    """La compo telle que le site l'affiche : nom ACTUEL et photo des joueurs du jeu, `renfort` pour les autres."""
-    data = _load(u)
+    """La compo d'un match à venir telle que le site l'affiche."""
+    L = _public(db, _load(u.lineup_json), players)
+    for p in (L["starters"] + L["bench"]) if L else []:
+        p.pop("player_id", None)
+    return L
+
+
+def _public(db: Session, data: Optional[dict], players: dict = None) -> Optional[dict]:
+    """Nom ACTUEL et photo des joueurs du jeu, `renfort` pour les autres."""
     if not data:
         return None
     if players is None:
@@ -113,7 +133,7 @@ def public(db: Session, u: UpcomingMatch, players: dict = None) -> Optional[dict
     def out(e):
         p = players.get(e.get("player_id")) if e.get("player_id") else None
         if p:
-            return {"name": p.name, "renfort": False, "photo_url": game_logic.photo_for(p, "commune"), "poste": p.poste,
+            return {"name": p.name, "player_id": p.id, "renfort": False, "photo_url": game_logic.photo_for(p, "commune"), "poste": p.poste,
                     "captain": e.get("player_id") == data.get("captain_id") or (not data.get("captain_id") and e.get("name") == data.get("captain"))}
         return {"name": e.get("name"), "renfort": True, "photo_url": None, "poste": None, "captain": e.get("name") == data.get("captain")}
 
@@ -125,10 +145,71 @@ def public(db: Session, u: UpcomingMatch, players: dict = None) -> Optional[dict
             "bench": [out(e) for e in data.get("bench", [])], "updated_at": data.get("updated_at")}
 
 
+def _names(text) -> List[str]:
+    v = _load(text)
+    return [str(x).strip().lower() for x in v] if isinstance(v, list) else []
+
+
+def match_public(db: Session, m: Match, players: dict = None) -> Optional[dict]:
+    """La compo d'un match joué, avec les badges de chaque joueur du jeu (lus dans le match enregistré)."""
+    L = _public(db, _load(m.compo_json), players)
+    if not L:
+        return None
+    goals = {g.player_id: g.count for g in m.goals}
+    assists = {a.player_id: a.count for a in m.assists}
+    yellow, red = _names(m.yellow_json), _names(m.red_json)
+    for p in L["starters"] + L["bench"]:
+        pid = p.pop("player_id", None)
+        if not pid:
+            continue
+        low = p["name"].strip().lower()
+        p.update({"goals": goals.get(pid, 0), "assists": assists.get(pid, 0), "yellow": yellow.count(low), "red": red.count(low),
+                  "motm": pid == m.motm_player_id})
+    return L
+
+
 def presents(db: Session, u: UpcomingMatch, players: dict = None) -> List[str]:
     """Joueurs du jeu de la compo (titulaires puis banc, sans les renforts), nom actuel : pré-remplit « Joueurs présents »."""
     L = public(db, u, players)
     return [p["name"] for p in L["starters"] + L["bench"] if not p["renfort"]] if L else []
+
+
+def to_match(upcoming: UpcomingMatch, match: Match) -> bool:
+    """Le résultat est enregistré : la compo du match à venir est gardée sur le match joué (sans écraser une compo déjà là)."""
+    if upcoming.lineup_json and not match.compo_json:
+        match.compo_json = upcoming.lineup_json
+        return True
+    return False
+
+
+def _store(db: Session, payload) -> dict:
+    """Vérifie la compo (ValueError sinon) et la met sous la forme enregistrée."""
+    data = build(db, payload)
+    data["captain_id"] = next((e["player_id"] for e in data["starters"] if data["captain"] and e["name"] == data["captain"]), None)
+    data["updated_at"] = datetime.utcnow().isoformat(timespec="seconds")
+    return data
+
+
+@router.post("/admin/match-lineup", dependencies=[Depends(require_admin)])
+def admin_set_match_lineup(payload: MatchLineupRequest, db: Session = Depends(get_db)):
+    """Ajoute, modifie ou retire la compo d'un match déjà joué (historique de l'onglet Actualité)."""
+    m = db.get(Match, payload.match_id)
+    if not m:
+        raise HTTPException(status_code=404, detail="Match introuvable")
+    label = "%s (%s)" % (m.opponent, m.date.date().isoformat())
+    if payload.remove:
+        m.compo_json = None
+        db.commit()
+        return {"status": "ok", "match": label, "removed": True}
+    try:
+        data = _store(db, payload)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    m.compo_json = json.dumps(data, ensure_ascii=False)
+    db.commit()
+    renforts = [e["name"] for e in data["starters"] + data["bench"] if not e["player_id"]]
+    return {"status": "ok", "match": label, "formation": data["formation"], "renforts": renforts,
+            "joueurs_du_jeu": len(data["starters"]) + len(data["bench"]) - len(renforts)}
 
 
 @router.post("/admin/upcoming-lineup", dependencies=[Depends(require_admin)])
@@ -142,11 +223,9 @@ def admin_set_lineup(payload: LineupRequest, db: Session = Depends(get_db)):
         db.commit()
         return {"status": "ok", "match": label, "removed": True}
     try:
-        data = build(db, payload)
+        data = _store(db, payload)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
-    data["captain_id"] = next((e["player_id"] for e in data["starters"] if data["captain"] and e["name"] == data["captain"]), None)
-    data["updated_at"] = datetime.utcnow().isoformat(timespec="seconds")
     u.lineup_json = json.dumps(data, ensure_ascii=False)
     renforts = [e["name"] for e in data["starters"] + data["bench"] if not e["player_id"]]
     if payload.announce:
