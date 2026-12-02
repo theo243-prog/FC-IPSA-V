@@ -185,7 +185,8 @@ ADMIN_HTML = r"""<!doctype html>
    {tab:'1v1 et saisons', id:'weekly', title:'Cartes spéciales de la semaine', desc:'Rejoue le calcul des stars du 1v1 (normalement automatique le vendredi à 17 h). ⚠ Sans « Aperçu seulement », c\'est une attribution de plus : de nouvelles créations et de nouveaux +1, même si celle du vendredi a déjà eu lieu. L\'aperçu montre, catégorie par catégorie, qui aurait +1 et pour qui une carte serait créée.', path:'/admin/run-weekly-specials', f:[{n:'days',l:'Jours à examiner',t:'int',d:7},{n:'dry_run',l:'Aperçu seulement',t:'bool',d:true}]},
    {tab:'1v1 et saisons', id:'reset-1v1', title:'⚠ Ménage des matchs 1v1', desc:'Efface des matchs 1v1 et recalcule l\'Elo. « test » = les matchs où un compte de test a joué. Commence toujours par un aperçu.', path:'/admin/reset-1v1', f:[{n:'scope',l:'Quels matchs',t:'select',o:['test','all','none'],d:'test'},{n:'recompute_elo',l:'Recalculer l\'Elo',t:'bool',d:true},{n:'dry_run',l:'Aperçu seulement (décoche pour effacer vraiment)',t:'bool',d:true}], dangerIf:function(v){ return !v.dry_run; }},
 
-   {tab:'Matchs réels', id:'upcoming', title:'Annoncer un prochain match', desc:'Apparaît dans l\'onglet Actualité.', path:'/admin/add-upcoming-match', f:[{n:'date',l:'Date',t:'date',req:1},{n:'opponent',l:'Adversaire',t:'text',req:1},{n:'location',l:'Lieu (facultatif)',t:'text'}]},
+   {tab:'Matchs réels', id:'upcoming', title:'Annoncer un prochain match', desc:'Apparaît dans l\'onglet Actualité.', path:'/admin/add-upcoming-match', after:true, f:[{n:'date',l:'Date',t:'date',req:1},{n:'opponent',l:'Adversaire',t:'text',req:1},{n:'location',l:'Lieu (facultatif)',t:'text'}]},
+   {tab:'Matchs réels', id:'lineup', title:'Compo d\'un match à venir', desc:'Affichée dans l\'onglet Actualité : terrain avec la formation, puis le banc. Titulaires dans l\'ordre gardien, défense, milieu, attaque (chaque ligne de gauche à droite). Un nom qui n\'est pas un joueur du jeu devient un « renfort » (sans carte) : vérifie la liste « renforts » de la réponse pour repérer une faute de frappe. Choisir le match recharge sa compo pour la modifier. Quand tu enregistres le résultat, « Joueurs présents » se pré-remplit avec ses joueurs (sans les renforts).', path:'/admin/upcoming-lineup', after:true, dangerIf:function(v){ return v.remove; }, build:function(v){ if (!v.upcoming_id) throw new Error('Choisis le match'); return {upcoming_id:v.upcoming_id, formation:v.formation, starters:lines(v.starters), bench:lines(v.bench), captain:(v.captain || '').trim() || null, announce:!!v.announce, remove:!!v.remove}; }, f:[{n:'upcoming_id',l:'Match',t:'select',o:[''],req:1},{n:'formation',l:'Formation',t:'select',o:['4-4-2','4-3-3','4-2-3-1','3-5-2','3-4-3','5-3-2','4-1-4-1','4-5-1','5-4-1'],d:'4-4-2'},{n:'starters',l:'Titulaires (11, un par ligne)',t:'lines',ph:'Gardien\nDéfenseur gauche\n…\nAttaquant droit'},{n:'bench',l:'Banc (un par ligne)',t:'lines'},{n:'captain',l:'Capitaine (facultatif, un des titulaires)',t:'text'},{n:'announce',l:'Annoncer : notification à tous et message du chat',t:'bool',d:false},{n:'remove',l:'Retirer la compo de ce match',t:'bool',d:false}]},
    {tab:'Matchs réels', id:'del-upcoming', title:'Retirer un prochain match', desc:'Par date et adversaire.', path:'/admin/delete-upcoming-match', f:[{n:'date',l:'Date',t:'date',req:1},{n:'opponent',l:'Adversaire',t:'text',req:1}]},
    {tab:'Matchs réels', id:'create-gold', title:'Ajouter des cartes gold (sans match)', desc:'Chaque moment (joueur ou fan + action ; pas de mascotte) crée une carte gold « Action — Joueur », avec sa photo, comme les moments d\'un match enregistré, mais sans enregistrer de match ni toucher aux statistiques. Une ligne par moment : « Joueur ; Action » (ex. « Mathis ; Petit pont »). Si une ligne est fausse, rien n\'est créé.', path:'/admin/create-gold', build:function(v){ var b = {moments: lines(v.moments).map(function(l){ var i = l.indexOf(';'); return {player_name: (i < 0 ? l : l.slice(0, i)).trim(), action: (i < 0 ? '' : l.slice(i + 1)).trim()}; })}; if (v.date) b.date = v.date; return b; }, f:[{n:'moments',l:'Moments, un par ligne : Joueur ; Action',t:'lines',req:1},{n:'date',l:'Date (facultative, pour distinguer deux moments identiques)',t:'date'}]},
    {tab:'Matchs réels', id:'record-match', title:'Enregistrer un match joué', desc:'Les noms de joueurs doivent être exacts. Un joueur qui marque pour la première fois reçoit sa carte épique ; chaque « moment » (joueur ou fan, pas de mascotte) crée une carte gold.', path:'/admin/record-match', build:function(v){ var b = {date:v.date, opponent:v.opponent, score_us:parseInt(v.score_us,10)||0, score_them:parseInt(v.score_them,10)||0, lineup:lines(v.lineup), cartons_jaunes:lines(v.jaunes), cartons_rouges:lines(v.rouges), buteurs:json(v.buteurs,[]), passeurs:json(v.passeurs,[]), moments:json(v.moments,[])}; if ((v.stade || '').trim()) b.stade = v.stade.trim(); if ((v.hdm || '').trim()) b.homme_du_match = v.hdm.trim(); if (v.vote) b.open_vote = true; return b; }, f:[{n:'date',l:'Date',t:'date',req:1},{n:'opponent',l:'Adversaire',t:'text',req:1},{n:'score_us',l:'Nos buts',t:'int',d:0,req:1},{n:'score_them',l:'Leurs buts',t:'int',d:0,req:1},{n:'stade',l:'Stade',t:'text'},{n:'hdm',l:'Homme du match',t:'text'},{n:'lineup',l:'Joueurs présents (un par ligne)',t:'lines'},{n:'vote',l:'Match officiel : ouvrir le vote de l\'homme du match (24 h, au moins 3 joueurs présents)',t:'bool',d:false},{n:'jaunes',l:'Cartons jaunes (un par ligne)',t:'lines'},{n:'rouges',l:'Cartons rouges (un par ligne)',t:'lines'},{n:'buteurs',l:'Buteurs (JSON)',t:'json',ph:'[{"player_name":"Léo","count":2}]'},{n:'passeurs',l:'Passeurs (JSON)',t:'json',ph:'[{"player_name":"Côme","count":1}]'},{n:'moments',l:'Moments gold (JSON)',t:'json',ph:'[{"player_name":"Mathis","action":"Petit pont"}]'}]},
@@ -307,7 +308,7 @@ ADMIN_HTML = r"""<!doctype html>
       else { init.method = 'POST'; init.body = JSON.stringify(payloadOf(a, v)); }
       var r = await fetch(url, init), data = null; try { data = await r.json(); } catch (e) { data = null; }
       show_result(a, r.status, data);
-      if (a.after && r.ok) refreshEditionSelects();
+      if (a.after && r.ok) { refreshEditionSelects(); refreshUpcoming(); }
     } catch (e) { out.innerHTML = '<div class="st bad">❌ ' + escapeHtml(e.message) + '</div>'; }
   }
   main.addEventListener('click', function(e){ var b = e.target.closest('button[data-run]'); if (b) { var a = A.filter(function(x){ return x.id === b.dataset.run; })[0]; run(a); } });
@@ -325,12 +326,40 @@ ADMIN_HTML = r"""<!doctype html>
   }
   window.__admin_refresh = refreshEditionSelects;
 
+  // ---- compo des matchs à venir : liste des matchs, rechargement de la compo, pré-remplissage de « Joueurs présents » ----
+  var upcomingRows = [];
+  async function refreshUpcoming(){
+    try {
+      var r = await fetch('/matches/upcoming'); if (!r.ok) return; upcomingRows = await r.json();
+      var sel = document.getElementById('lineup__upcoming_id'); if (!sel) return; var cur = sel.value;
+      sel.innerHTML = '<option value="">— choisis le match —</option>' + upcomingRows.map(function(u){ return '<option value="' + u.id + '">' + escapeHtml(u.date.split('-').reverse().join('/') + ' — ' + u.opponent + (u.lineup ? ' (compo publiée)' : '')) + '</option>'; }).join('');
+      if (upcomingRows.some(function(u){ return u.id === cur; })) sel.value = cur;
+    } catch (e) { /* la liste reste vide */ }
+  }
+  document.getElementById('lineup__upcoming_id').addEventListener('change', function(){
+    var u = upcomingRows.filter(function(x){ return x.id === this.value; }, this)[0], L = u && u.lineup;
+    var set = function(n, v){ document.getElementById('lineup__' + n).value = v; };
+    set('starters', L ? L.starters.map(function(p){ return p.name; }).join('\n') : '');
+    set('bench', L ? L.bench.map(function(p){ return p.name; }).join('\n') : '');
+    set('captain', L ? (L.starters.filter(function(p){ return p.captain; })[0] || {name: ''}).name : '');
+    if (L && L.formation) { var f = document.getElementById('lineup__formation'); if (![].some.call(f.options, function(o){ return o.value === L.formation; })) f.insertAdjacentHTML('beforeend', '<option>' + escapeHtml(L.formation) + '</option>'); f.value = L.formation; }
+  });
+  function prefillPresents(){
+    var d = document.getElementById('record-match__date').value, o = document.getElementById('record-match__opponent').value.trim().toLowerCase(), box = document.getElementById('record-match__lineup');
+    if (!d || !o || box.value.trim()) return;
+    var u = upcomingRows.filter(function(x){ return x.date === d && x.opponent.trim().toLowerCase() === o && x.presents && x.presents.length; })[0];
+    if (!u) return;
+    box.value = u.presents.join('\n');
+    $('#out-record-match').innerHTML = '<div class="st ok">📋 « Joueurs présents » pré-rempli avec la compo (' + u.presents.length + ' joueurs, sans les renforts) : retire ceux qui n\'ont pas joué.</div>';
+  }
+  ['record-match__date', 'record-match__opponent'].forEach(function(id){ var el = document.getElementById(id); el.addEventListener('change', prefillPresents); el.addEventListener('input', prefillPresents); });
+
   // ---- connexion ----
   async function login(){
     var k = keyInput.value.trim(); $('#loginMsg').textContent = '…';
     try {
       var r = await fetch('/admin/users', {headers: headers()});
-      if (r.ok) { sessionStorage.setItem(KEY_STORE, k); document.body.classList.remove('locked'); $('#loginMsg').textContent = '✅ connecté'; refreshEditionSelects(); var st = A.filter(function(x){ return x.id === 'stats'; })[0]; if (st) run(st); }
+      if (r.ok) { sessionStorage.setItem(KEY_STORE, k); document.body.classList.remove('locked'); $('#loginMsg').textContent = '✅ connecté'; refreshEditionSelects(); refreshUpcoming(); var st = A.filter(function(x){ return x.id === 'stats'; })[0]; if (st) run(st); }
       else { document.body.classList.add('locked'); $('#loginMsg').textContent = '❌ clé refusée'; }
     } catch (e) { $('#loginMsg').textContent = '❌ serveur injoignable'; }
   }

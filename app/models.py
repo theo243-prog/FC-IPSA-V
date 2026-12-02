@@ -266,6 +266,7 @@ class UpcomingMatch(Base):
     opponent = Column(String, nullable=False)
     location = Column(String, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
+    lineup_json = Column(Text, nullable=True)     # compo publiée par l'admin (match_lineups.py), vide = pas encore
 
 
 class MatchGoal(Base):
