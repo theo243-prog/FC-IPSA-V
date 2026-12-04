@@ -11,21 +11,29 @@ EN ESSAI : fonction cachée aux joueurs sauf aux comptes choisis (features « pa
   (à n'importe quel moment, même en cours de saison), meilleur Elo de fin de saison,
   le plus de packs ouverts, la vente la plus chère au marché, l'enchère du club la plus chère, le plus de victoires contre le club Difficile.
   Les comptes de test ne détiennent jamais un record. Un record sans donnée n'est pas montré.
+- Cartes les plus fortes (branche club-niveaux-top-cartes, 04/12/2026, demandé par Théo) : la note d'une carte chez son propriétaire
+  (note de la carte + bonus de SON niveau, ex. une rare niveau 5 = 85 + 15 = 100), sans la forme. Une ligne par carte et par note, avec tous
+  ses propriétaires à cette note (une légendaire à 90 possédée par 12 joueurs = une ligne). Seulement les vrais joueurs (card_kind « joueur »)
+  qui ont une note ; jamais un compte de test. Une secrète que le visiteur ne possède pas est masquée (nom, photo). Le Panthéon montre
+  les 3 premières (`strongest`), GET /pantheon/strongest-cards le top 100.
 - Jamais la lanterne rouge (surprise de fin de saison) ni rien de caché (secrètes non débloquées, éditions à venir).
 """
 import json
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from .database import get_db
-from .models import Card, Duel, Match, Player, User
+from .models import Card, Duel, Match, OwnedCard, Player, User
 from .security import get_current_user
-from . import features, game_logic, seasons
+from . import card_levels, features, game_logic, seasons
 
 router = APIRouter()
 TOP = 5
+STRONGEST_TOP = 100                  # lignes du classement complet des cartes les plus fortes
+STRONGEST_PREVIEW = 3                # cartes montrées dans le Panthéon
+NO_NOTE_TIERS = {"art", "numerotee", "saison"}       # pas de note (Art, numérotées, trophées)
 
 
 def _real_users(db: Session) -> dict:
@@ -243,12 +251,55 @@ def game_records(db: Session) -> list:
     return out
 
 
-def build(db: Session) -> dict:
-    return {"seasons": season_podiums(db), "tournaments": tournament_winners(db), "club": club_legends(db), "records": game_records(db)}
+def strongest_cards(db: Session, viewer: User = None, limit: int = STRONGEST_TOP) -> list:
+    """Les cartes les plus fortes du jeu : [{rank, note, level, owners, card, hidden}], une ligne par carte et par note, les plus fortes d'abord
+    (puis le plus de propriétaires, puis le nom). `card` : la carte comme le site la reçoit, note et niveau compris (None si masquée)."""
+    from .common import card_out
+    users = _real_users(db)
+    rows = (db.query(OwnedCard.user_id, OwnedCard.card_id).join(Card, Card.id == OwnedCard.card_id)
+            .filter(OwnedCard.quantity > 0, Card.tier.notin_(list(NO_NOTE_TIERS))).all())
+    rows = [(uid, cid) for uid, cid in rows if uid in users]
+    cards = {c.id: c for c in db.query(Card).filter(Card.id.in_({cid for _, cid in rows})).all()} if rows else {}
+    cards = {k: c for k, c in cards.items() if game_logic.card_kind(c.player) == "joueur"}
+    levels = {(r.user_id, r.card_id): r.level for r in db.query(card_levels.CardLevel).filter(card_levels.CardLevel.level > 0).all()}
+    base = {k: game_logic.card_note(c.player, c.tier.value, c) for k, c in cards.items()}
+    groups = {}                                    # (carte, niveau) -> propriétaires
+    for uid, cid in rows:
+        if cid in cards:
+            groups.setdefault((cid, levels.get((uid, cid), 0)), []).append(users[uid].pseudo)
+    mine = set()
+    if viewer is not None:
+        mine = {cid for (cid,) in db.query(OwnedCard.card_id).filter(OwnedCard.user_id == viewer.id, OwnedCard.quantity > 0).all()}
+    items = sorted(groups.items(), key=lambda kv: (-(base[kv[0][0]] + card_levels.note_bonus(kv[0][1])), -len(kv[1]), cards[kv[0][0]].player.name.lower(), -kv[0][1]))
+    out = []
+    for i, ((cid, lvl), owners) in enumerate(items[:max(0, limit)]):
+        c = cards[cid]
+        hidden = c.tier.value == "secrete" and cid not in mine          # une secrète ne se dévoile pas à qui ne l'a pas
+        row = None
+        if not hidden:
+            row = card_out(c)
+            if row.get("display_note"):
+                row = {**row, "display_note": {**row["display_note"], "value": base[cid] + card_levels.note_bonus(lvl)}, "base_note": base[cid]}
+            row = {**row, "level": lvl, "quantity": 1}
+        out.append({"rank": i + 1, "note": base[cid] + card_levels.note_bonus(lvl), "level": lvl, "tier": c.tier.value,
+                    "owners": sorted(owners, key=str.lower), "card": row, "hidden": hidden})
+    return out
+
+
+def build(db: Session, viewer: User = None) -> dict:
+    return {"seasons": season_podiums(db), "tournaments": tournament_winners(db), "club": club_legends(db), "records": game_records(db),
+            "strongest": strongest_cards(db, viewer, STRONGEST_PREVIEW)}
 
 
 @router.get("/pantheon")
 def get_pantheon(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     """Le Panthéon : palmarès des saisons et des tournois, légendes du club, records du jeu (fonction en essai : comptes choisis seulement)."""
     features.require(db, user, "pantheon", "Le Panthéon n'est pas encore ouvert")
-    return build(db)
+    return build(db, user)
+
+
+@router.get("/pantheon/strongest-cards")
+def get_strongest_cards(limit: int = Query(STRONGEST_TOP, ge=1, le=STRONGEST_TOP), user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Le top 100 des cartes les plus fortes du jeu (note avec le niveau) et leurs propriétaires."""
+    features.require(db, user, "pantheon", "Le Panthéon n'est pas encore ouvert")
+    return {"items": strongest_cards(db, user, limit), "top": STRONGEST_TOP}

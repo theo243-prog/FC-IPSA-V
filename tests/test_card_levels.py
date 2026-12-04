@@ -46,7 +46,7 @@ fi = c.get("/cards/%s/level" % fc.id, headers=H["ana"]).json()
 ok(fi["eligible"] and fi.get("bonus_card") and "bonus d" in fi["effect"], "carte de fan : elle évolue aussi depuis le 11/11/2026 (effet : %s)" % fi.get("effect"))
 
 print("2) DOUBLONS REQUIS ET COÛTS")
-ok(CL.DUPES_REQUIRED == {"commune": [5, 10, 20, 50, 100], "rare": [1, 3, 5, 12, 25], "edition": [1, 3, 5, 8, 10], "epique": [1, 1, 1, 1, 1], "legendaire": [1, 1, 1, 1, 1]} and CL.COSTS == {"commune": [15, 30, 60, 100, 160], "rare": [30, 65, 125, 210, 335], "edition": [40, 85, 170, 280, 450], "epique": [60, 120, 200, 300, 450], "legendaire": [80, 160, 260, 400, 600]}, "paliers et coûts par rareté (épique et légendaire : Fan, Loup et équipement seulement)")
+ok(CL.DUPES_REQUIRED == {"commune": [2, 4, 8, 15, 30], "rare": [1, 3, 5, 12, 25], "edition": [1, 3, 5, 8, 10], "epique": [1, 1, 1, 1, 1], "legendaire": [1, 1, 1, 1, 1]} and CL.COSTS == {"commune": [5, 10, 20, 35, 50], "rare": [30, 65, 125, 210, 335], "edition": [30, 65, 125, 210, 335], "epique": [60, 120, 200, 300, 450], "legendaire": [80, 160, 260, 400, 600]}, "paliers et coûts par rareté (épique et légendaire : Fan, Loup et équipement seulement)")
 good = True
 for t, g in (("commune", "commune"), ("rare", "rare"), ("halloween", "edition")):
     cd = card("Lucas", t)
@@ -57,16 +57,16 @@ for t, g in (("commune", "commune"), ("rare", "rare"), ("halloween", "edition"))
         good &= (not short["can"] and "tu en as %d" % (need - 1) in short["reason"]) and full["can"] and full["cost"] == CL.COSTS[g][n - 1] and full["dupes_needed"] == need
     CL.set_level(db, U("ben").id, cd.id, 0); db.commit()
 ok(good, "pour chaque rareté et chaque niveau : exactement le nombre de doublons demandé, le bon coût")
-give("ana", LC, 6); cr0 = U("ana").credits
+give("ana", LC, 3); cr0 = U("ana").credits
 r = c.post("/cards/%s/evolve" % LC.id, headers=H["ana"])
-ok(r.status_code == 200 and r.json()["level"] == 1 and r.json()["dupes_used"] == 5 and U("ana").credits == cr0 - 15 and qty("ana", LC) == 1, "niveau 1 d'une commune : 15 crédits ET 5 doublons utilisés (il reste la copie évoluée)")
+ok(r.status_code == 200 and r.json()["level"] == 1 and r.json()["dupes_used"] == 2 and U("ana").credits == cr0 - 5 and qty("ana", LC) == 1, "niveau 1 d'une commune : 5 crédits ET 2 doublons utilisés (il reste la copie évoluée)")
 i = c.get("/cards/%s/level" % LC.id, headers=H["ana"]).json()
-ok(i["level"] == 1 and i["next_level"] == 2 and i["dupes"] == 0 and i["dupes_needed"] == 10 and "tu en as 0" in i["reason"], "niveau 2 : « il te faut 10 doublons… tu en as 0 »")
-give("ana", LC, 12); r = c.post("/cards/%s/evolve" % LC.id, headers=H["ana"])
+ok(i["level"] == 1 and i["next_level"] == 2 and i["dupes"] == 0 and i["dupes_needed"] == 4 and "tu en as 0" in i["reason"], "niveau 2 : « il te faut 4 doublons… tu en as 0 »")
+give("ana", LC, 6); r = c.post("/cards/%s/evolve" % LC.id, headers=H["ana"])
 give("dan", LR, 2); U("dan").credits = 10; db.commit()
 ok(c.post("/cards/%s/evolve" % LR.id, headers=H["dan"]).status_code == 400 and "crédits" in c.get("/cards/%s/level" % LR.id, headers=H["dan"]).json()["reason"], "pas assez de crédits : refusé")
 
-ok(r.status_code == 200 and lvl("ana", LC) == 2 and qty("ana", LC) == 2, "niveau 2 avec 11 doublons : 10 utilisés, il reste 1 doublon et la copie évoluée")
+ok(r.status_code == 200 and lvl("ana", LC) == 2 and qty("ana", LC) == 2, "niveau 2 avec 5 doublons : 4 utilisés, il reste 1 doublon et la copie évoluée")
 print("3) PAS DE LIMITE PAR JOUR, NIVEAU 5 MAXIMUM")
 ok(not hasattr(CL, "DAILY_UPGRADES") and "daily_left" not in c.get("/cards/%s/level" % LR.id, headers=H["ana"]).json(), "plus de limite par jour (ni constante, ni compteur dans la fiche)")
 give("ana", LR, 30); give("ana", LH, 30)

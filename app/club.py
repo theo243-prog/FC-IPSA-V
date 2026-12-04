@@ -8,6 +8,8 @@ Défi du club : un défi PERMANENT contre une équipe fictive du club, contrôl�
   du niveau, puis n'importe quelle carte du poste. Une édition limitée pas encore commencée n'est jamais choisie (elle reste une surprise).
   Le club n'utilise QUE des cartes qui existent : sans légendaire dans le jeu, le Difficile aligne les meilleures cartes existantes (épique, puis en dessous).
   Sa tactique reste secrète (le site ne la reçoit pas) : seul le récit d'un match la dévoile.
+- NIVEAUX DES CARTES (04/12/2026) : chaque carte du club qui peut évoluer (commune, rare, édition) a un niveau tiré avec l'équipe du jour :
+  Facile 0 à 1, Normal 1 à 3, Difficile 3 à 5 (LEVELS[...]["card_levels"]), compté dans sa note comme pour un joueur ; épiques et légendaires sans niveau.
 - BONUS : le club Difficile a un bonus d'équipe de +10 % (avant 15 %, baissé avec le rééquilibrage « les cartes d'abord »), réglé par simulation.
 - MATCH : moteur du 1v1, comme au tournoi (tournament.simulate : ni mise, ni arbitre) ; en cas d'égalité, tirs au but. 3 essais par niveau, par jour
   et par joueur, gagnés ou perdus.
@@ -38,10 +40,10 @@ from . import battlepass, card_levels, challenges, duel_engine, game_logic, prof
 router = APIRouter()
 
 LEVELS = {
-    "facile": {"label": "Facile", "icon": "🟢", "tiers": ["commune", "rare"], "credits": 5, "points": 10, "bonus": 0.0},
-    "normal": {"label": "Normal", "icon": "🟠", "tiers": ["rare", "epique"], "credits": 10, "points": 20, "bonus": 0.0},
+    "facile": {"label": "Facile", "icon": "🟢", "tiers": ["commune", "rare"], "credits": 5, "points": 10, "bonus": 0.0, "card_levels": (0, 1)},
+    "normal": {"label": "Normal", "icon": "🟠", "tiers": ["rare", "epique"], "credits": 10, "points": 20, "bonus": 0.0, "card_levels": (1, 3)},
     # bonus d'équipe du club Difficile (+10 %, avant 15 %) : réglé par simulation ; une équipe de légendaires avec un Fan légendaire gagne environ 32 % de ses matchs (46 % avec la bonne tactique et la synergie), tirs au but comptés
-    "difficile": {"label": "Difficile", "icon": "🔴", "tiers": ["legendaire"] + list(game_logic.EDITION_TIERS), "credits": 15, "points": 30, "bonus": 0.10},
+    "difficile": {"label": "Difficile", "icon": "🔴", "tiers": ["legendaire"] + list(game_logic.EDITION_TIERS), "credits": 15, "points": 30, "bonus": 0.10, "card_levels": (3, 5)},
 }
 TRIES_PER_DAY = 3
 TITLE_WINS = 10                         # victoires au niveau Difficile pour le titre « Tombeur du club »
@@ -113,6 +115,16 @@ def _pick_card(pool: list, tiers: list, rng):
     return rng.choice([c for c in pool if dist(c) == best])
 
 
+def _draw_level(card: Card, level: str, rng) -> int:
+    """Niveau d'une carte du club (branche club-niveaux-top-cartes, 04/12/2026, demandé par Théo) : au hasard dans LEVELS[niveau]["card_levels"]
+    (Facile 0-1, Normal 1-3, Difficile 3-5), seulement pour une carte qui peut évoluer comme chez les joueurs (commune, rare, édition) ;
+    les épiques et légendaires du club gardent leur note."""
+    if card_levels.group_of(card) is None:
+        return 0
+    lo, hi = LEVELS[level]["card_levels"]
+    return rng.randint(lo, hi)
+
+
 def generate_team(db: Session, level: str, rng=None) -> dict:
     """Tire une équipe valide pour un niveau : formation, tactique, 5 cartes de vrais joueurs aux bons postes, capitaine."""
     rng = rng or RNG
@@ -131,7 +143,7 @@ def generate_team(db: Session, level: str, rng=None) -> dict:
                     or [c for c in free if duel_engine.poste_category(c.player.poste) is None]       # sinon un joueur sans poste précis (X)
                     or free)
             card = _pick_card(pool, tiers, rng)
-            slots.append({"card_id": card.id, "slot_category": cat}); used_players.add(card.player_id); used_cards.add(card.id)
+            slots.append({"card_id": card.id, "slot_category": cat, "level": _draw_level(card, level, rng)}); used_players.add(card.player_id); used_cards.add(card.id)
     return {"formation": formation, "tactic": tactic, "slots": slots, "captain_card_id": rng.choice(slots)["card_id"]}
 
 
@@ -145,7 +157,7 @@ def team_of_day(db: Session, level: str, day: str = None) -> ClubTeam:
     day = day or today()
     row = db.query(ClubTeam).filter_by(day=day, level=level).first()
     if row is not None and _valid(db, row):
-        return row
+        return _fill_levels(db, row, level)
     spec = generate_team(db, level)
     try:
         if row is None:
@@ -159,6 +171,32 @@ def team_of_day(db: Session, level: str, day: str = None) -> ClubTeam:
     return row
 
 
+def _fill_levels(db: Session, row: ClubTeam, level: str) -> ClubTeam:
+    """Une équipe tirée avant les niveaux du club (jour de la mise en ligne) reçoit ses niveaux une seule fois, enregistrés : la même pour tous."""
+    slots = json.loads(row.slots)
+    if all("level" in s for s in slots):
+        return row
+    by_id = {c.id: c for c in db.query(Card).filter(Card.id.in_([s["card_id"] for s in slots])).all()}
+    for s in slots:
+        if "level" not in s:
+            s["level"] = _draw_level(by_id[s["card_id"]], level, RNG) if s["card_id"] in by_id else 0
+    row.slots = json.dumps(slots)
+    db.commit()
+    return row
+
+
+def _team_levels(row: ClubTeam) -> dict:
+    """{carte: niveau} de l'équipe du club (0 pour une équipe sans niveaux)."""
+    return {s["card_id"]: int(s.get("level") or 0) for s in json.loads(row.slots)}
+
+
+def _with_level(row: dict, level: int) -> dict:
+    """Comme main.with_level : la note affichée compte le niveau de la carte du club, et le badge « Niv. N » s'affiche."""
+    if level and row.get("display_note"):
+        row = {**row, "display_note": {**row["display_note"], "value": row["display_note"]["value"] + card_levels.note_bonus(level)}, "base_note": row["display_note"]["value"]}
+    return {**row, "level": level or 0}
+
+
 def _team_cards(db: Session, row: ClubTeam) -> list:
     """[(Card, emplacement)] dans l'ordre de l'équipe."""
     slots = json.loads(row.slots)
@@ -169,14 +207,14 @@ def _team_cards(db: Session, row: ClubTeam) -> list:
 def club_side(db: Session, level: str, row: ClubTeam):
     """L'équipe du club prête pour le moteur : ni Fan, ni Loup, ni équipement, mais le bonus d'équipe de son niveau."""
     side = {"pseudo": club_name(level), "formation": row.formation, "tactic": row.tactic, "team_bonus": LEVELS[level]["bonus"],
-            "members": duel_engine.build_members(_team_cards(db, row), row.captain_card_id)}
+            "members": duel_engine.build_members(_team_cards(db, row), row.captain_card_id, _team_levels(row))}
     return side, None, [], None
 
 
 def team_out(db: Session, row: ClubTeam) -> dict:
     """L'équipe telle que le site la montre : SANS sa tactique, qui reste secrète (le récit d'un match la dévoile)."""
     return {"formation": row.formation, "captain_card_id": row.captain_card_id,
-            "cards": [{**card_out(c), "slot": cat, "captain": c.id == row.captain_card_id} for c, cat in _team_cards(db, row)]}
+            "cards": [{**_with_level(card_out(c), _team_levels(row).get(c.id, 0)), "slot": cat, "captain": c.id == row.captain_card_id} for c, cat in _team_cards(db, row)]}
 
 
 # ------------------------------------------------------------------ essais, victoires
@@ -300,7 +338,8 @@ def admin_club(db: Session = Depends(get_db)):
     for key, spec in LEVELS.items():
         row = team_of_day(db, key, day)
         out.append({"niveau": spec["label"], "formation": row.formation, "tactique": row.tactic, "bonus": "+%d %%" % round(spec["bonus"] * 100),
-                    "joueurs": ", ".join("%s (%s, %s%s)" % (c.player.name, c.tier.value, cat, ", capitaine" if c.id == row.captain_card_id else "") for c, cat in _team_cards(db, row)),
+                    "joueurs": ", ".join("%s (%s%s, %s%s)" % (c.player.name, c.tier.value, (" niv. %d" % _team_levels(row).get(c.id, 0)) if _team_levels(row).get(c.id, 0) else "", cat,
+                                                                ", capitaine" if c.id == row.captain_card_id else "") for c, cat in _team_cards(db, row)),
                     "matchs_aujourd_hui": db.query(ClubMatch).filter_by(day=day, level=key).count()})
     return {"jour": day, "equipes": out}
 
