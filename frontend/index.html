@@ -928,6 +928,25 @@
   .lb-name .banner-deco{position:absolute;z-index:0;right:6px;top:50%;transform:translateY(-50%);font-size:22px;letter-spacing:3px;}
 
   .modal-overlay{position:fixed;inset:0;background:var(--scrim);display:none;align-items:center;justify-content:center;z-index:90;padding:16px;}
+  /* Carte en plein écran (bouton « 🔍 Voir la carte en grand » des fiches) : la carte entière, agrandie, qui s'incline avec la souris ou le doigt ;
+     un reflet de lumière suit le pointeur, et un reflet holographique arc-en-ciel sur les cartes qui en ont (légendaire, Art, spéciale, secrète, Prisme, Couronne). */
+  .cv-overlay{position:fixed;inset:0;z-index:10000;background:rgba(8,4,14,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;touch-action:none;user-select:none;-webkit-user-select:none;animation:cvIn .2s ease-out;}
+  @keyframes cvIn{from{opacity:0}to{opacity:1}}
+  .cv-close{position:absolute;top:max(12px,env(safe-area-inset-top));right:14px;width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;font-size:20px;cursor:pointer;z-index:2;}
+  .cv-close:focus-visible{outline:3px solid #fff;outline-offset:2px;}
+  .cv-stage{perspective:1100px;display:flex;align-items:center;justify-content:center;}
+  .cv-tilt{transform-style:preserve-3d;transition:transform .5s cubic-bezier(.2,.8,.2,1);}
+  .cv-tilt.moving{transition:transform .08s linear;}
+  .cv-scale{transform-origin:center center;}
+  .cv-scale .card{pointer-events:none;box-shadow:0 30px 60px rgba(0,0,0,.55);cursor:default;}
+  .cv-scale .card:hover{transform:none;}
+  .cv-glare{position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:6;mix-blend-mode:soft-light;background:radial-gradient(circle at var(--mx,50%) var(--my,30%),rgba(255,255,255,.75) 0%,rgba(255,255,255,.18) 25%,rgba(255,255,255,0) 55%);opacity:.9;}
+  .cv-foil{position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:5;mix-blend-mode:color-dodge;opacity:.42;
+    background:repeating-linear-gradient(115deg,#ff4fa0 0%,#ffd24f 6%,#5fffb0 12%,#4fd2ff 18%,#b46bff 24%,#ff4fa0 30%);background-size:300% 300%;background-position:var(--fx,50%) var(--fy,50%);
+    -webkit-mask:radial-gradient(circle at var(--mx,50%) var(--my,30%),#000 0%,rgba(0,0,0,.55) 35%,rgba(0,0,0,.15) 70%);mask:radial-gradient(circle at var(--mx,50%) var(--my,30%),#000 0%,rgba(0,0,0,.55) 35%,rgba(0,0,0,.15) 70%);}
+  .cv-hint{color:rgba(255,255,255,.7);font-size:13px;margin:22px 16px 0;text-align:center;}
+  .cv-btn{margin:10px auto 0;display:block;}
+  @media (prefers-reduced-motion: reduce){.cv-overlay{animation:none;}.cv-tilt,.cv-tilt.moving{transition:none;}}
   .modal-box{background:var(--bg-elevated);border-top:6px solid var(--accent);border-radius:0 0 10px 10px;padding:20px;max-width:620px;width:100%;max-height:82vh;overflow-y:auto;box-shadow:var(--shadow);}
   .modal-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;}
   .modal-header h2{font-family:var(--font-head);font-weight:800;font-size:28px;margin:0;}
@@ -2231,6 +2250,7 @@
     const body = document.getElementById('modalBody');
     body.innerHTML = '<div class="bonus-sheet-card"></div><p style="text-align:center;line-height:1.6;">' + bonusText(kind, who) + '</p><p class="muted" style="text-align:center;">Une récompense secrète : elle ne se vend pas, ne s\'échange pas et ne joue pas de match. Elle est à toi pour toujours.</p>';
     body.querySelector('.bonus-sheet-card').appendChild(makeMiniCard({ ...card, quantity: 1 }, { hideCount: true }));
+    body.insertAdjacentHTML('beforeend', cvButtonHTML()); wireCardViewer(body, card);
     document.getElementById('userCollectionModal').style.display = 'flex';
   }
   const bonusQueue = [], bonusDone = new Set(); let bonusShowing = false;
@@ -2263,11 +2283,76 @@
     const body = document.getElementById('modalBody');
     body.innerHTML = '<div style="text-align:center;font-size:64px;line-height:1.1;margin:6px 0;">' + trophyMedalOf(card) + '</div><p style="text-align:center;font-weight:700;">' + (preview ? 'Cette carte sera remise à la fin de la saison de ' + escapeHtml(t.label) + '.' : (t.rank === 6 ? 'Carte exclusive du Pass de ' : t.rank === 4 ? 'Trophée du tournoi de ' : t.rank === 5 ? 'Carte de finaliste du tournoi de ' : t.rank === 11 ? 'Carte de demi-finaliste du tournoi de ' : [12, 13, 14].includes(t.rank) ? 'Trophée de la semaine draft de ' : [7, 8, 9].includes(t.rank) ? 'Trophée d\'assiduité de la saison de ' : t.rank === 10 ? 'Carte souvenir (pas vraiment glorieuse) de la saison de ' : 'Trophée de la saison de ') + escapeHtml(t.label) + '.') + '</p><p class="muted" style="text-align:center;">Un trophée n\'est qu\'un souvenir : il n\'a ni note ni bonus, ne joue pas de match, ne se vend pas et ne s\'échange pas. Il ne compte pas dans le pourcentage de collection.</p>';
     if (!preview && card.id && !card.locked) addOwnershipLine(body.querySelector('p'), card.id);      // « 👥 Possédée par N % des joueurs »
+    if (!preview) { body.insertAdjacentHTML('beforeend', cvButtonHTML()); wireCardViewer(body, card); }
     if (!preview && card.quantity > 0 && !card._viewing) {
       body.insertAdjacentHTML('beforeend', '<div class="share-actions" style="margin-top:14px;"><button class="btn-secondary" type="button" id="shareCardBtn">📤 Partager ce trophée</button></div>');
       document.getElementById('shareCardBtn').addEventListener('click', () => openShareCard(card));
     }
     document.getElementById('userCollectionModal').style.display = 'flex';
+  }
+
+  // ---------- Carte en plein écran ----------
+  // Bouton « 🔍 Voir la carte en grand » de chaque fiche : la carte ENTIÈRE (cadre, nom, note, niveau…), agrandie pour remplir l'écran.
+  // Elle s'incline selon la souris ou le doigt ; un reflet de lumière suit le pointeur, et les cartes holographiques ont en plus un reflet
+  // arc-en-ciel. Fermer : ✕, toucher le fond, ou Échap. Avec « réduire les animations », la carte ne bouge pas.
+  const CV_HOLO = ['legendaire', 'art', 'speciale', 'secrete'];
+  const cvIsHolo = card => CV_HOLO.includes(card.tier) || !!bonusKind(card);
+  function cvButtonHTML(){ return '<button class="btn-secondary cv-btn" type="button" data-cv-open>🔍 Voir la carte en grand</button>'; }
+  function wireCardViewer(root, card){
+    const b = root && root.querySelector('[data-cv-open]');
+    if (b) b.addEventListener('click', () => openCardViewer(card));
+  }
+  function openCardViewer(card){
+    const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const ov = document.createElement('div');
+    ov.className = 'cv-overlay';
+    ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'Carte en grand : ' + (card.player_name || ''));
+    ov.innerHTML = '<button class="cv-close" type="button" aria-label="Fermer la carte en grand">✕</button><div class="cv-stage"><div class="cv-tilt"><div class="cv-scale"></div></div></div>' +
+      '<p class="cv-hint">' + (reduce ? 'Touche le fond pour fermer' : 'Bouge la souris ou ton doigt pour faire bouger la carte · touche le fond pour fermer') + '</p>';
+    const el = makeMiniCard({ ...card, quantity: Math.max(1, card.quantity || 0), locked: false }, { hideCount: true });
+    el.insertAdjacentHTML('beforeend', (cvIsHolo(card) ? '<span class="cv-foil" aria-hidden="true"></span>' : '') + '<span class="cv-glare" aria-hidden="true"></span>');
+    const scaleBox = ov.querySelector('.cv-scale'), tilt = ov.querySelector('.cv-tilt');
+    scaleBox.appendChild(el);
+    document.body.appendChild(ov);
+    const prevFocus = document.activeElement;
+    const fit = () => {          // la carte garde sa taille de départ (ses textes et sa photo restent bien placés) et on l'agrandit pour remplir l'écran
+      const w = el.offsetWidth || 122, h = el.offsetHeight || 183;
+      const k = Math.max(1, Math.min((innerHeight - 130) / h, (innerWidth - 32) / w));
+      scaleBox.style.transform = 'scale(' + k.toFixed(3) + ')';
+      scaleBox.style.width = w + 'px'; scaleBox.style.height = h + 'px';
+      ov.querySelector('.cv-stage').style.cssText = 'width:' + Math.round(w * k) + 'px;height:' + Math.round(h * k) + 'px;';
+    };
+    fit();
+    const setLight = (x, y) => {        // x, y de 0 à 1 sur la carte
+      el.style.setProperty('--mx', (x * 100).toFixed(1) + '%'); el.style.setProperty('--my', (y * 100).toFixed(1) + '%');
+      el.style.setProperty('--fx', (100 - x * 100).toFixed(1) + '%'); el.style.setProperty('--fy', (100 - y * 100).toFixed(1) + '%');
+    };
+    const move = e => {
+      const r = ov.querySelector('.cv-stage').getBoundingClientRect();
+      const x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), y = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
+      setLight(x, y);
+      if (!reduce) { tilt.classList.add('moving'); tilt.style.transform = 'rotateY(' + ((x - .5) * 28).toFixed(2) + 'deg) rotateX(' + ((.5 - y) * 28).toFixed(2) + 'deg)'; }
+    };
+    const rest = () => { tilt.classList.remove('moving'); tilt.style.transform = ''; setLight(.5, .3); };
+    let downOnBg = false;
+    ov.addEventListener('pointermove', move);
+    ov.addEventListener('pointerleave', rest);
+    ov.addEventListener('pointerdown', e => {
+      const r = ov.querySelector('.cv-stage').getBoundingClientRect();
+      downOnBg = !(e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom);
+      if (e.pointerType !== 'mouse') move(e);
+    });
+    ov.addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') rest(); });
+    ov.addEventListener('click', e => { if (e.target.closest('.cv-close') || (downOnBg && !e.target.closest('.cv-stage'))) close(); });
+    const onKey = e => { if (e.key === 'Escape') { e.stopImmediatePropagation(); e.preventDefault(); close(); } };
+    document.addEventListener('keydown', onKey, true);
+    addEventListener('resize', fit);
+    function close(){
+      document.removeEventListener('keydown', onKey, true); removeEventListener('resize', fit);
+      ov.remove(); if (prevFocus && prevFocus.focus) prevFocus.focus();
+    }
+    rest();
+    ov.querySelector('.cv-close').focus();
   }
 
   // ---------- Fiche détaillée d'un joueur ----------
@@ -2330,7 +2415,8 @@
         if (p.tier === 'speciale') inner += '<p class="tm-hint" style="text-align:center;">Carte spéciale : décernée chaque vendredi à 17h aux stars du 1v1 de la semaine (note 80 à sa création, +1 quand son joueur est n°1 d\'une catégorie, 99 au maximum). Elle ne sort que des packs gagnés en 1v1.</p>';
         if (p.tier === 'secrete') inner += '<p class="tm-hint" style="text-align:center;">Carte secrète : elle ne sort jamais des packs. On la débloque en fusionnant ' + ((p.fusion && p.fusion.needed) || 200) + ' points de doublons (commune = 1, rare = 5).</p>';
       }
-      body.innerHTML = photoHTML + '<div class="player-detail-poste">' + escapeHtml(posteText) + ' · ' + tierLabel(p.tier) + '</div>' + inner;
+      body.innerHTML = photoHTML + '<div class="player-detail-poste">' + escapeHtml(posteText) + ' · ' + tierLabel(p.tier) + '</div>' + cvButtonHTML() + inner;
+      wireCardViewer(body, card && !card.locked ? card : { player_name: p.name, poste: p.poste, tier: p.tier, player_photo_url: p.photo_url, display_note: p.display_note, surnom: p.surnom, numero: p.numero, proposed_by: p.proposed_by, photo_size: p.tier === 'art' ? 'maxi' : 'classique' });
       if (card && card.id && !card.locked) addOwnershipLine(body.querySelector('.player-detail-poste'), card.id, kind === 'numerotee');
       if (kind === 'numerotee' && card && card.id) loadSeriesBox(body.querySelector('#seriesBox'), card.id);      // « 18 / 22 attribués » et les détenteurs      // « 👥 Possédée par N % des joueurs »
       if (card && card.quantity > 0 && !card._viewing) {          // une carte que JE possède : on peut la partager en image
@@ -2861,7 +2947,7 @@
   })();
 
   // ---------- Numéro de version : « Site » (cette page) et « Serveur » doivent afficher le MÊME numéro ----------
-  const SITE_VERSION = '2026.12.04.3';
+  const SITE_VERSION = '2026.12.04.4';
   (async function showVersions(){
     const el = document.getElementById('siteVersionText'); if (!el) return;
     let srv = null; try { srv = (await (await fetch(API_BASE + '/version')).json()).version; } catch(e) { srv = null; }
