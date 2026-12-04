@@ -21,7 +21,7 @@ H = {p: {"Authorization": "Bearer " + c.post("/auth/register", json={"pseudo": p
 t = U("tst"); t.is_test = True; db.commit()
 
 print("1) FONCTIONS EN ESSAI")
-ok(c.get("/pantheon", headers=H["ana"]).status_code == 403 and c.get("/me", headers=H["ana"]).json()["features"] == {"draft": False, "pantheon": False, "communaute": False, "succes_secrets": False, "prisme": False, "couronne_noire": False}, "fermé par défaut : 403, /me renvoie features à faux")
+ok(c.get("/pantheon", headers=H["ana"]).status_code == 403 and c.get("/me", headers=H["ana"]).json()["features"] == {"draft": False, "pantheon": False, "communaute": False, "succes_secrets": False, "prisme": False, "couronne_noire": False, "art": False}, "fermé par défaut : 403, /me renvoie features à faux")
 ok(c.post("/admin/feature-settings", json={"feature": "inconnue", "public": False}, headers=A).status_code == 400, "fonction inconnue : refusée")
 import re; from app import features as _F; _sel = re.search(r"id:'feature-settings'.*?o:\[([^\]]*)\]", c.get("/admin-panel").text, re.S)
 ok(_sel is not None and all("'%s'" % f in _sel.group(1) for f in _F.FEATURES), "le menu « Fonctions en essai : régler l'accès » propose toutes les fonctions en essai")

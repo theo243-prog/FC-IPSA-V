@@ -186,10 +186,17 @@ def open_for_user(db: Session, user: User, pack_id: Optional[str]) -> dict:
     credit_log.add(user, credits_won, "Crédits d'un pack", "pack joueur")
     counts = game_logic.tier_card_counts(db)
     weights = game_logic.pack_weights(db, counts, game_logic.TIER_WEIGHTS, "classique", user)      # (+ cartes communauté si le joueur y a droit)
+    from . import art_cards
+    art_draw, arts = art_cards.drawer(db, user), []          # carte Art : même chance que dans les autres packs (les 2 cartes au hasard)
     cards, taken = [card], {card.id}
     for _ in range(2):
-        c = game_logic._draw_distinct_card(db, game_logic._roll_weighted(weights), weights, taken)
+        art = art_draw(taken) if art_draw else None
+        c = art or game_logic._draw_distinct_card(db, game_logic._roll_weighted(weights), weights, taken)
+        if art:
+            arts.append(art)
         taken.add(c.id); cards.append(c)
+    if arts:
+        art_cards.record(db, user, arts, "joueur")
     RNG.shuffle(cards)                                        # la place de la carte garantie ne dit rien
     new_flags = []
     for c in cards:

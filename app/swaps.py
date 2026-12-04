@@ -106,6 +106,9 @@ def _hidden_tiers(db: Session, user: User) -> set:
     hidden = {Tier.saison, Tier.numerotee}
     if not game_logic.community_allowed(db, user):
         hidden.add(Tier.communaute)                    # cartes communauté en essai : cachées à qui n'y a pas accès
+    from . import art_cards
+    if not art_cards.allowed(db, user):
+        hidden.add(Tier.art)                           # cartes Art en essai : cachées à qui n'y a pas accès
     return hidden
 
 

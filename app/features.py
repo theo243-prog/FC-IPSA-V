@@ -28,6 +28,7 @@ FEATURES = {                         # nom : ce que c'est (affiché dans l'admin
     "succes_secrets": "Succès secrets (21 succès cachés, 20 crédits et un titre chacun)",
     "prisme": "Prisme (secret) : commune, rare, édition limitée, secrète et un exemplaire Édition Noire d'une personne débloquent sa carte Prisme",
     "couronne_noire": "Couronne noire (secret) : toute l'Édition Noire d'une personne débloque sa Couronne, unique au monde",
+    "art": "Cartes Art : illustration de chaque joueur, 1 carte tirée sur 1000 dans les packs (collection seulement)",
 }
 
 

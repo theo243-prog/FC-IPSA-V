@@ -71,7 +71,7 @@ LADDERS = [
 ]
 SHOWCASE_MAX = 3
 # Pour la vitrine automatique : les raretés de la plus précieuse à la plus commune.
-TIER_VALUE_ORDER = ["numerotee", "saison", "legendaire", "secrete", "speciale", "epique", "ed12", "ed11", "ed10", "ed9", "ed8", "ed7", "ed6", "ed5", "ed4", "ed3", "ed2", "ed1", "halloween", "noel", "gold", "rare", "communaute", "commune"]
+TIER_VALUE_ORDER = ["numerotee", "art", "saison", "legendaire", "secrete", "speciale", "epique", "ed12", "ed11", "ed10", "ed9", "ed8", "ed7", "ed6", "ed5", "ed4", "ed3", "ed2", "ed1", "halloween", "noel", "gold", "rare", "communaute", "commune"]
 
 
 # ------------------------------------------------------------------ base de données

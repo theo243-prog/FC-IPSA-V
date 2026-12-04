@@ -28,6 +28,7 @@
     /* couleurs des cartes : inchangées */
     --commune-1:#9C6B3E; --commune-2:#D3A874; --commune-text:#2B1A0E;
     --communaute-1:#2E8C83; --communaute-2:#9FE0D6; --communaute-text:#0C2B27;
+    --art-1:#0E0718; --art-2:#2B1846; --art-text:#FFF6E0;
     --rare-1:#9AA6AC; --rare-2:#E9EEF0; --rare-text:#1F2A31;
     --epique-1:#6A2FB8; --epique-2:#C7A2F5; --epique-text:#1E0B3A;
     --legend-1:#DFA82E; --legend-2:#FFE79A; --legend-text:#4A3400;
@@ -635,6 +636,16 @@
   .card-front.tier-commune{background:linear-gradient(160deg,var(--commune-2),var(--commune-1));color:var(--commune-text);}
   .card-front.tier-rare{background:linear-gradient(160deg,var(--rare-2),var(--rare-1));color:var(--rare-text);}
   .card-front.tier-communaute{background:linear-gradient(160deg,var(--communaute-2),var(--communaute-1));color:var(--communaute-text);}
+  /* Carte ART (art_cards.py) : l'illustration couvre toute la carte ; liseré irisé fin, reflet holographique discret, badge « 🎨 Art ». */
+  .card-front.tier-art,.card.tier-art:not(.locked){background:linear-gradient(160deg,#2B1846,#0E0718);color:#FFF6E0;}
+  .card.tier-art.locked{background:linear-gradient(160deg,#3A2A55,#1B1029);color:#E9DCFF;}
+  .art-frame{position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:4;padding:2px;background:conic-gradient(from var(--bxa,0deg),#FFE6A8,#FF9ACB,#9AD8FF,#C9A8FF,#FFE6A8);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude;animation:bxSpin 7s linear infinite;}
+  .art-sheen{position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:3;background-image:linear-gradient(115deg,transparent 30%,rgba(255,170,230,.18) 42%,rgba(150,230,255,.22) 50%,rgba(255,240,170,.16) 58%,transparent 70%);background-size:260% 260%;mix-blend-mode:screen;animation:bxSheen 5s ease-in-out infinite;}
+  .card-stats .art-chip{background:linear-gradient(135deg,#FFE6A8,#FF9ACB 50%,#9AD8FF) !important;color:#2A1240 !important;font-weight:800;letter-spacing:.02em;}
+  .mini-badge.tier-art{background:linear-gradient(160deg,#2B1846,#0E0718);color:#FFE6A8;box-shadow:inset 0 0 0 1px #FF9ACB;}
+  .art-note{margin:10px 0 0;font-size:13px;line-height:1.45;}
+  .card-slot.glow-art .card-front{animation:glowLegendBox 1.3s ease-in-out infinite;}
+  @media (prefers-reduced-motion: reduce){.art-frame,.art-sheen{animation:none !important;}}
   .card-front.tier-epique{background:linear-gradient(160deg,var(--epique-2),var(--epique-1));color:var(--epique-text);}
   .card-front.tier-legendaire{background:linear-gradient(160deg,var(--legend-2),var(--legend-1));color:var(--legend-text);}
   .card-front.tier-gold{background:linear-gradient(160deg,var(--gold-2),var(--gold-1));color:var(--gold-text);}
@@ -1926,6 +1937,7 @@
 
   // Types de cartes, reconnus à leur poste : joueur | fan (supporters, mascotte) | equipement | stade
   function cardKind(card){
+    if (card.tier === 'art') return 'art';               // carte Art : illustration d'un joueur, collection seulement (ne joue pas)
     const poste = (card.poste || '').toUpperCase();
     if (poste === 'MASCOTTE' || poste.startsWith('FAN/MASCOTTE')) return 'mascotte';
     if (poste.startsWith('FAN')) return 'fan';
@@ -2054,6 +2066,9 @@
     } else if (kind === 'ecusson') {
       statsRow = '<div class="card-stats" title="Écusson d\'un club adverse : carte de collection"><span>🛡️ ÉCUSSON</span></div>';
       posteLabel = '🛡️';
+    } else if (kind === 'art') {
+      statsRow = '<div class="card-stats" title="Carte Art : la plus rare des packs, carte de collection (elle ne joue pas)"><span class="art-chip">🎨 ART</span></div>';
+      posteLabel = '🎨';
     } else if (kind === 'communaute') {
       statsRow = '<div class="card-stats" title="Carte de la communauté : proposée et votée par les joueurs"><span>💡 ' + (card.proposed_by ? pseudoLink(card.proposed_by) : 'Communauté') + '</span></div>';
       posteLabel = '💡';
@@ -2080,11 +2095,12 @@
     else if (bgPhoto) midHTML = '';
     else if (kind === 'equipement' || kind === 'stade' || kind === 'moment' || kind === 'numerotee' || kind === 'communaute') midHTML = itemMedalHTML(card);
     else midHTML = '<span class="ball-fallback">⚽</span>';
-    const formBar = card.form != null && card.form < 100 ? '<div class="form-bar" title="Forme en 1v1 : ' + pctFr(card.form) + ' %' + (card.form_full_in ? ' · pleine forme dans ' + fullIn(card.form_full_in) : '') + ' (+1 % par heure)"><i style="width:' + card.form + '%;background-position:' + (100 - card.form) + '% 0;"></i></div>' : '';
+    const formBar = kind !== 'art' && card.form != null && card.form < 100 ? '<div class="form-bar" title="Forme en 1v1 : ' + pctFr(card.form) + ' %' + (card.form_full_in ? ' · pleine forme dans ' + fullIn(card.form_full_in) : '') + ' (+1 % par heure)"><i style="width:' + card.form + '%;background-position:' + (100 - card.form) + '% 0;"></i></div>' : '';
     const isBonus = kind === 'prisme' || kind === 'couronne';
     const bonusFx = kind === 'prisme' ? '<span class="bx-ring" aria-hidden="true"></span><span class="bx-sheen" aria-hidden="true"></span><span class="bx-sparks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>'
       : kind === 'couronne' ? '<span class="bx-ring" aria-hidden="true"></span><span class="bx-sheen" aria-hidden="true"></span><span class="bx-crown" aria-hidden="true">👑</span>' : '';
-    return formBar + (kind === 'trophee' || isBonus ? '' : editionDecor(card.tier)) + bgPhoto + bonusFx + levelFxHTML(card) + '<div class="card-top"><span class="card-tier-label">'+(isBonus ? (kind === 'prisme' ? 'Prisme' : 'Couronne') : kind === 'trophee' && trophyKindLabel(trophyParts(card)) ? trophyKindLabel(trophyParts(card)) : tierLabel(card.tier))+'</span><span class="card-poste">'+posteLabel+'</span></div>'+
+    const artFx = kind === 'art' ? '<span class="art-sheen" aria-hidden="true"></span><span class="art-frame" aria-hidden="true"></span>' : '';
+    return formBar + (kind === 'trophee' || isBonus || kind === 'art' ? '' : editionDecor(card.tier)) + bgPhoto + artFx + bonusFx + levelFxHTML(card) + '<div class="card-top"><span class="card-tier-label">'+(isBonus ? (kind === 'prisme' ? 'Prisme' : 'Couronne') : kind === 'trophee' && trophyKindLabel(trophyParts(card)) ? trophyKindLabel(trophyParts(card)) : tierLabel(card.tier))+'</span><span class="card-poste">'+posteLabel+'</span></div>'+
       '<div class="card-mid">'+midHTML+'</div>'+
       '<div><div class="card-name"></div>'+statsRow+'</div>'+
       crestIco('card-watermark');
@@ -2154,7 +2170,7 @@
       img.replaceWith(span);
     }, { once: true });
   }
-  function tierLabel(t){ if (editionsInfo[t] && editionsInfo[t].label && !['halloween', 'noel'].includes(t)) return editionsInfo[t].label; return ({numerotee:'Numérotée', saison:'Saison', legendaire:'Légendaire', epique:'Épique', speciale:'Spéciale', secrete:'Secrète', gold:'Gold', halloween:'Halloween', noel:'Noël', rare:'Rare', communaute:'Communauté', commune:'Commune'})[t] || t; }
+  function tierLabel(t){ if (editionsInfo[t] && editionsInfo[t].label && !['halloween', 'noel'].includes(t)) return editionsInfo[t].label; return ({art:'Art', numerotee:'Numérotée', saison:'Saison', legendaire:'Légendaire', epique:'Épique', speciale:'Spéciale', secrete:'Secrète', gold:'Gold', halloween:'Halloween', noel:'Noël', rare:'Rare', communaute:'Communauté', commune:'Commune'})[t] || t; }
   // décor propre à une édition limitée (toiles et citrouille d'Halloween ; neige et flocons de Noël)
   const FLAKES = [[4,12,12,.85],[86,10,10,.7],[90,30,14,.9],[6,34,9,.6],[10,52,13,.8],[84,52,10,.75],[47,6,8,.6],[70,17,9,.55],[24,19,8,.5],[92,62,11,.8],[3,63,9,.7]];
   function editionDecor(tier){
@@ -2268,10 +2284,10 @@
       const photoHTML = p.photo_url
         ? '<img class="player-detail-photo" src="' + escapeHtml(p.photo_url) + '" alt="" onerror="this.style.display=\'none\'">'
         : '';
-      const kind = cardKind({ poste: p.poste });
+      const kind = cardKind({ poste: p.poste, tier: p.tier });
       const role = kind === 'fan' ? (p.poste.split('/')[1] || '').trim() : '';
       const posteText = kind === 'fan' ? (role || 'Supporter') : kind === 'mascotte' ? 'Mascotte' : kind === 'equipement' ? 'Équipement'
-        : kind === 'stade' ? 'Stade' : kind === 'moment' ? 'Moment mémorable' : kind === 'ecusson' ? 'Écusson' : kind === 'numerotee' ? 'Exemplaire numéroté' : kind === 'communaute' ? 'Carte de la communauté' : p.poste;
+        : kind === 'stade' ? 'Stade' : kind === 'moment' ? 'Moment mémorable' : kind === 'ecusson' ? 'Écusson' : kind === 'numerotee' ? 'Exemplaire numéroté' : kind === 'communaute' ? 'Carte de la communauté' : kind === 'art' ? 'Carte Art' : p.poste;
       const maxEq = (duelConfig && duelConfig.max_equipment) || 1;
       let inner;
       if (kind === 'fan') {          // une carte Fan n'a ni stats ni note : elle apporte un bonus d'équipe en 1v1
@@ -2286,6 +2302,8 @@
       } else if (kind === 'numerotee') {
         const np = numberedParts(p.name);
         inner = '<div class="player-note"><span class="num-badge big">N° ' + np.number + '/' + np.total + '</span><small>' + escapeHtml(np.title) + ' — ' + escapeHtml(np.subject) + ' · exemplaire unique d\'une série de ' + np.total + '. Il ne joue pas en match et ne sort jamais d\'un pack.' + (np.title === 'Édition Noire' ? ' Il s\'obtient aux 🖤 Enchères du club (onglet Marché).' : '') + '</small></div><div class="series-box" id="seriesBox"></div>';
+      } else if (kind === 'art') {
+        inner = '<div class="player-note">🎨<small>L\'illustration Art de <b>' + escapeHtml(p.name) + '</b>, la carte la plus rare du jeu : elle peut sortir de n\'importe quel pack, mais très rarement.<br>Carte de collection : elle ne joue pas en match et n\'évolue pas. Elle se vend, s\'échange et part aux enchères.</small></div>';
       } else if (kind === 'communaute') {
         const by = p.proposed_by || (card && card.proposed_by);
         inner = '<div class="player-note">💡<small>' + (by ? 'Une idée de <b>' + escapeHtml(by) + '</b>, devenue une carte de la communauté.' : 'Une idée des joueurs, devenue une carte de la communauté.') + '<br>Carte de collection : elle ne joue pas en match.</small></div>' +
@@ -2654,7 +2672,7 @@
   const SHARE_MAX_TILES = 32;          // une rareté de plus de BIG_GROUP (40) cartes : 4 rangées de 8 au plus dans l'image de la collection
   async function renderCollectionImage(){
     let prof = null; try { prof = await fetch(API_BASE + '/users/' + encodeURIComponent(meInfo.pseudo) + '/profile').then(r => r.json()); } catch(e) { prof = null; }
-    const fonts = await shareFonts(), W = 1080, M = 36, order = ['saison', 'legendaire', 'epique', 'speciale', 'secrete', 'gold', ...ED_SLOTS.slice().reverse(), 'noel', 'halloween', 'rare', 'communaute', 'commune'];
+    const fonts = await shareFonts(), W = 1080, M = 36, order = ['art', 'saison', 'legendaire', 'epique', 'speciale', 'secrete', 'gold', ...ED_SLOTS.slice().reverse(), 'noel', 'halloween', 'rare', 'communaute', 'commune'];
     const groups = [];
     order.forEach(tier => {
       const all = myCollection.filter(c => c.tier === tier); if (!all.length) return;
@@ -2809,7 +2827,7 @@
     const box = document.getElementById('profShowcaseEditor');
     try {
       const all = (await api('/collection')).filter(c => c.quantity > 0);
-      const order = ['saison', 'legendaire', 'secrete', 'speciale', 'epique', ...ED_SLOTS.slice().reverse(), 'halloween', 'noel', 'gold', 'rare', 'communaute', 'commune'];
+      const order = ['art', 'saison', 'legendaire', 'secrete', 'speciale', 'epique', ...ED_SLOTS.slice().reverse(), 'halloween', 'noel', 'gold', 'rare', 'communaute', 'commune'];
       const sorted = azCards(all); all.length = 0; all.push(...sorted);          // vitrine : ordre alphabétique (avant : par rareté)
       const cur = p.showcase_auto ? [] : p.showcase.map(c => c.id);
       const opts = '<option value="">— aucune —</option>' + all.map(c => '<option value="' + c.id + '">' + escapeHtml(cardDisplayName(c)) + ' · ' + escapeHtml(tierLabel(c.tier)) + '</option>').join('');
@@ -2843,7 +2861,7 @@
   })();
 
   // ---------- Numéro de version : « Site » (cette page) et « Serveur » doivent afficher le MÊME numéro ----------
-  const SITE_VERSION = '2026.12.04.2';
+  const SITE_VERSION = '2026.12.04.3';
   (async function showVersions(){
     const el = document.getElementById('siteVersionText'); if (!el) return;
     let srv = null; try { srv = (await (await fetch(API_BASE + '/version')).json()).version; } catch(e) { srv = null; }
@@ -3997,7 +4015,7 @@
   function rememberFold(st, tier, c){ st.delete(c ? '+' + tier : tier); st.add(c ? tier : '+' + tier); }
   function buildTierGroups(cards, withSell, view){
     const frag = document.createDocumentFragment(), collapsedSet = getCollapsed();
-    ['bonus','numerotee','saison','legendaire','epique','speciale','secrete','gold', ...ED_SLOTS.slice().reverse(), 'noel','halloween','rare','communaute','commune'].forEach(tier => {
+    ['bonus','art','numerotee','saison','legendaire','epique','speciale','secrete','gold', ...ED_SLOTS.slice().reverse(), 'noel','halloween','rare','communaute','commune'].forEach(tier => {
       const allOfTier = cards.filter(c => (bonusKind(c) ? 'bonus' : c.tier) === tier);
       if (!allOfTier.length) return;
       const cardsOfTier = viewCards(allOfTier, view);
@@ -4145,8 +4163,8 @@
   // ---------- Aide : un bouton « ? Aide » par onglet ----------
   // Les pourcentages de tirage et les chiffres du 1v1 viennent du serveur : l'aide ne peut pas être en retard sur les règles.
   ED_SLOTS.forEach(k => { FAN_BONUS_PCT[k] = FAN_BONUS_PCT.halloween; LOUP_CREDITS[k] = LOUP_CREDITS.halloween; });      // éditions personnalisées : comme Halloween (Fan +1,5 %, Loup 2 crédits)
-  const TIER_COLORS = { numerotee: '#C9A227', saison: '#0F7A93', commune: '#C9965F', rare: '#B8C2C8', halloween: '#FF8A1F', noel: '#C8202C', gold: '#E0A21B', secrete: '#4B3FA0', speciale: '#2FA45E', epique: '#7A3FC9', legendaire: '#F0C84B' };
-  const TIER_NAMES_PL = { numerotee: 'Numérotée (série limitée)', saison: 'Saison (podium)', commune: 'Commune', communaute: 'Communauté', rare: 'Rare', halloween: 'Halloween (édition limitée)', noel: 'Noël (édition limitée)', gold: 'Gold', secrete: 'Secrète', speciale: 'Spéciale', epique: 'Épique', legendaire: 'Légendaire' };
+  const TIER_COLORS = { art: '#FF9ACB', numerotee: '#C9A227', saison: '#0F7A93', commune: '#C9965F', rare: '#B8C2C8', halloween: '#FF8A1F', noel: '#C8202C', gold: '#E0A21B', secrete: '#4B3FA0', speciale: '#2FA45E', epique: '#7A3FC9', legendaire: '#F0C84B' };
+  const TIER_NAMES_PL = { art: 'Art (la plus rare)', numerotee: 'Numérotée (série limitée)', saison: 'Saison (podium)', commune: 'Commune', communaute: 'Communauté', rare: 'Rare', halloween: 'Halloween (édition limitée)', noel: 'Noël (édition limitée)', gold: 'Gold', secrete: 'Secrète', speciale: 'Spéciale', epique: 'Épique', legendaire: 'Légendaire' };
   ED_SLOTS.forEach((k, n) => { TIER_NAMES_PL[k] = 'Édition libre ' + (n + 1); });
   let gameRules = null;
   async function getGameRules(){
@@ -4364,7 +4382,7 @@
   const PLACE_MS = 520;        // la carte vient se ranger sous le pack
   const NEXT_MS = 380;         // pause avant que la carte suivante apparaisse
   // du moins rare au plus rare : la meilleure carte est toujours la dernière
-  const TIER_RANK = ['commune', 'communaute', 'rare', 'halloween', 'noel', ...ED_SLOTS, 'gold', 'secrete', 'speciale', 'epique', 'legendaire', 'numerotee'];
+  const TIER_RANK = ['commune', 'communaute', 'rare', 'halloween', 'noel', ...ED_SLOTS, 'gold', 'secrete', 'speciale', 'epique', 'legendaire', 'art', 'numerotee'];
   const rarityRank = card => { const i = TIER_RANK.indexOf(card.tier); return i < 0 ? TIER_RANK.length : i; };
   const noteOf = card => (card.display_note && card.display_note.value) || 0;
   function sortByRarity(cards){
@@ -4453,6 +4471,7 @@
     if (card.tier === 'speciale') slot.classList.add('glow-speciale');
     if (EDITION_TIERS.includes(card.tier)) slot.classList.add('glow-' + card.tier);
     if (card.tier === 'legendaire') { slot.classList.add('glow-legendaire'); spawnSparks(slot); }
+    if (card.tier === 'art') { slot.classList.add('glow-art'); spawnSparks(slot); toast('🎨 Incroyable : une carte Art ! L\'une des cartes les plus rares du jeu.'); }
   }
   // la carte en grand doit avoir la hauteur du pack : on calcule le grossissement depuis la taille réelle du pack
   function setBigScale(){
@@ -5617,7 +5636,7 @@
   // Menus déroulants hors 1v1 (marché, enchères, échanges, vitrine, cosmétiques) : ordre alphabétique (19/11/2026). Une même personne :
   // de la rareté la plus haute à la plus basse. La composition 1v1 garde son ordre : par poste, puis par note.
   function azCards(list){
-    const order = ['numerotee', 'saison', 'legendaire', 'epique', 'speciale', 'secrete', 'gold', 'noel', 'halloween', 'rare', 'communaute', 'commune'];
+    const order = ['art', 'numerotee', 'saison', 'legendaire', 'epique', 'speciale', 'secrete', 'gold', 'noel', 'halloween', 'rare', 'communaute', 'commune'];
     const t = c => { const i = order.indexOf(c.tier); return i < 0 ? 6.5 : i; };          // (une édition libre ed1–ed12 : entre gold et Noël)
     return list.slice().sort((a, b) => cardDisplayName(a).localeCompare(cardDisplayName(b), 'fr', { numeric: true }) || (t(a) - t(b)));
   }
