@@ -8,6 +8,8 @@ Ces textes sont publics : rien d'interne ni de réservé à l'administration.
 """
 
 ENTRIES = [
+    {"id": "2026-12-skin-niveaux", "date": "2026-12-04", "category": "cartes", "title": "⭐ Les cartes évoluées brillent",
+     "text": "Une étoile dorée par niveau tourne autour de ta carte, et au niveau 5 elle reçoit un cadre doré gravé. Tout le monde voit que ta carte est au max !"},
     {"id": "2026-12-compo-historique", "date": "2026-12-03", "category": "autre", "title": "📋 Les compos restent dans l'historique",
      "text": "Après un match, sa compo reste visible dans l'historique de l'onglet Actualité, avec les buteurs ⚽, les passeurs décisifs (A), les cartons, le capitaine et la couronne 👑 de l'homme du match."},
     {"id": "2026-12-compo-match", "date": "2026-12-02", "category": "autre", "title": "📋 Les compos des matchs du club",
