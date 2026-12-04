@@ -1199,7 +1199,13 @@
   .panth-row{display:flex;gap:10px;padding:7px 0;border-bottom:1px solid var(--border);font-size:13.5px;flex-wrap:wrap;} .panth-when{font-weight:700;min-width:120px;text-transform:capitalize;} .panth-names{flex:1;min-width:0;}
   .panth-legends{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;} .panth-legends h3{font-size:15px;margin:0 0 6px;}
   .panth-top{margin:0;padding-left:20px;font-size:13.5px;} .panth-top li{padding:3px 0;} .panth-top li span{display:inline-block;min-width:60%;}
-  @media (max-width:760px){.panth-grid{grid-template-columns:1fr;} .panth-legends{grid-template-columns:repeat(2,minmax(0,1fr));}}
+  .panth-strong{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin:6px 0 10px;}
+  .panth-strong-item{display:flex;flex-direction:column;align-items:center;gap:6px;width:150px;text-align:center;}
+  .panth-strong-item .card{zoom:.9;cursor:pointer;}
+  .panth-strong-rank{font-family:var(--font-head);font-size:22px;font-weight:700;}
+  .panth-owners{font-size:12.5px;overflow-wrap:anywhere;}
+  .panth-strong-table td{vertical-align:top;} .panth-strong-table .pst-note{font-family:var(--font-head);font-size:18px;font-weight:700;white-space:nowrap;}
+  @media (max-width:760px){.panth-grid{grid-template-columns:1fr;} .panth-legends{grid-template-columns:repeat(2,minmax(0,1fr));} .panth-strong-item{width:110px;} .panth-strong-item .card{zoom:.7;}}
   /* ---- Mes stats 1v1 ---- */
   /* ---- historique des crédits (toucher ses crédits en haut du site) ---- */
   .credits-pill{cursor:pointer;font-family:var(--font-body);} .credits-pill:hover{background:rgba(252,194,226,.26);}
@@ -1712,6 +1718,12 @@
       <button class="btn-secondary" id="msRematch" style="display:none;">⚔️ Revanche</button>
       <button class="btn-primary" id="msDone">Fermer</button>
     </div>
+  </div>
+</div>
+<div class="modal-overlay" id="strongModal">
+  <div class="modal-box help-box" role="dialog" aria-modal="true" aria-labelledby="strongTitle" style="max-width:720px;">
+    <div class="modal-header"><h2 id="strongTitle">💪 Top 100 des cartes les plus fortes</h2><button class="modal-close" id="strongClose" type="button" aria-label="Fermer">✕</button></div>
+    <div id="strongBody"></div>
   </div>
 </div>
 <div class="modal-overlay" id="myStatsModal">
@@ -2950,7 +2962,7 @@
   })();
 
   // ---------- Numéro de version : « Site » (cette page) et « Serveur » doivent afficher le MÊME numéro ----------
-  const SITE_VERSION = '2026.12.04.5';
+  const SITE_VERSION = '2026.12.04.6';
   (async function showVersions(){
     const el = document.getElementById('siteVersionText'); if (!el) return;
     let srv = null; try { srv = (await (await fetch(API_BASE + '/version')).json()).version; } catch(e) { srv = null; }
@@ -6571,13 +6583,43 @@
     const tourneysHTML = d.tournaments.length ? d.tournaments.map(t => '<div class="panth-row"><span class="panth-when">' + escapeHtml(t.label) + '</span><span class="panth-names">🏆 <b>' + pseudoLink(t.champion) + '</b>' + (t.finalist ? ' · 🥈 ' + pseudoLink(t.finalist) : '') + (t.semifinalists.length ? ' · 🥉 ' + t.semifinalists.map(x => pseudoLink(x)).join(', ') : '') + ' <span class="muted">(' + t.players + ' joueurs)</span></span></div>').join('') : empty('Aucun tournoi terminé pour l\'instant.');
     const top = (list, unit) => list.length ? '<ol class="panth-top">' + list.map(x => '<li><span>' + escapeHtml(x.player) + '</span><b>' + x.count + ' ' + unit + '</b></li>').join('') + '</ol>' : '<div class="muted" style="font-size:13px;">Pas encore de données.</div>';
     const cl = d.club;
+    const strong = (d.strongest || []);
+    const strongHTML = strong.length ? '<div class="panth-strong">' + strong.map((x, i) => '<div class="panth-strong-item"><div class="panth-strong-rank">' + PANTH_MEDAL[x.rank] + ' ' + x.note + '</div><div data-strong="' + i + '"></div><div class="panth-owners">' + panthOwners(x.owners, 3) + '</div></div>').join('') + '</div>'
+      : empty('Aucune carte pour l\'instant.');
     root.innerHTML =
+      '<div class="panel-box"><h2>💪 Cartes les plus fortes</h2><p class="duel-hint">La note de chaque carte chez son propriétaire, niveau compris (une rare niveau 5 : 85 + 15 = 100), sans la forme.</p>' + strongHTML +
+        (strong.length ? '<button type="button" class="btn-secondary" id="strongAllBtn" style="display:block;margin:0 auto;">🏆 Voir le top 100</button>' : '') + '</div>' +
       '<div class="panel-box"><h2>📈 Records du jeu</h2>' + records + '</div>' +
       '<div class="panth-grid"><div class="panel-box"><h2>🏆 Champions des saisons 1v1</h2>' + seasonsHTML + '</div>' +
       '<div class="panel-box"><h2>🏟️ Vainqueurs des tournois</h2>' + tourneysHTML + '</div></div>' +
       '<div class="panel-box"><h2>⭐ Légendes du club</h2><p class="duel-hint">Les vrais joueurs du club, d\'après les matchs officiels enregistrés.' + (cl.biggest_win ? ' Plus large victoire : <b>' + cl.biggest_win.score_us + '-' + cl.biggest_win.score_them + '</b> contre ' + escapeHtml(cl.biggest_win.opponent) + ' (' + panthDate(cl.biggest_win.date) + ').' : '') + '</p>' +
         '<div class="panth-legends"><div><h3>⚽ Buteurs</h3>' + top(cl.scorers, 'buts') + '</div><div><h3>🎯 Passeurs</h3>' + top(cl.assists, 'passes') + '</div><div><h3>🏅 Hommes du match</h3>' + top(cl.motm, 'fois') + '</div><div><h3>👟 Matchs joués</h3>' + top(cl.matches, 'matchs') + '</div></div></div>';
+    strong.forEach((x, i) => {
+      const slot = root.querySelector('[data-strong="' + i + '"]'); if (!slot) return;
+      if (x.hidden || !x.card) { slot.innerHTML = '<div class="empty-state" style="padding:20px 8px;">🔒 Carte secrète</div>'; return; }
+      const el = makeMiniCard(x.card, { hideCount: true }); el.addEventListener('click', () => openCardViewer(x.card)); slot.appendChild(el);
+    });
+    const allBtn = byId('strongAllBtn'); if (allBtn) allBtn.addEventListener('click', openStrongest);
   }
+  // propriétaires d'une carte (les `max` premiers, puis « +N autres ») ; chaque pseudo ouvre son profil
+  function panthOwners(owners, max){
+    const shown = owners.slice(0, max).map(pseudoLink).join(', ');
+    return owners.length > max ? shown + ' <span class="muted">+' + (owners.length - max) + ' autre' + (owners.length - max > 1 ? 's' : '') + '</span>' : shown;
+  }
+  // top 100 des cartes les plus fortes : rang, note, carte (rareté, niveau), propriétaires
+  async function openStrongest(){
+    const body = byId('strongBody'); byId('strongModal').style.display = 'flex';
+    body.innerHTML = '<div class="empty-state">Chargement…</div>';
+    let d; try { d = await api('/pantheon/strongest-cards'); } catch(e) { body.innerHTML = '<div class="empty-state">' + escapeHtml(e.message) + '</div>'; return; }
+    if (!d.items.length) { body.innerHTML = '<div class="empty-state">Aucune carte pour l\'instant.</div>'; return; }
+    body.innerHTML = '<p class="duel-hint" style="margin:0 0 8px;">Note avec le niveau, sans la forme. Une ligne par carte et par niveau.</p>' +
+      '<table class="duel-table panth-strong-table"><thead><tr><th>#</th><th>Note</th><th>Carte</th><th>Propriétaire</th></tr></thead><tbody>' +
+      d.items.map(x => '<tr><td class="num">' + (PANTH_MEDAL[x.rank] || x.rank) + '</td><td class="pst-note">' + x.note + '</td><td>' +
+        (x.hidden ? '🔒 Carte secrète' : '<b>' + escapeHtml(x.card.player_name) + '</b> <span class="muted">' + escapeHtml(tierLabel(x.tier)) + '</span>' + (x.level ? ' <span class="lvl-chip">Niv. ' + x.level + '</span>' : '')) +
+        '</td><td class="panth-owners">' + panthOwners(x.owners, 5) + '</td></tr>').join('') + '</tbody></table>';
+  }
+  byId('strongClose').addEventListener('click', () => { byId('strongModal').style.display = 'none'; });
+  byId('strongModal').addEventListener('click', e => { if (e.target.id === 'strongModal') byId('strongModal').style.display = 'none'; });
 
   // ---------- Mes stats 1v1 (bilan, face à face, cartes, buteurs) : visibles par moi seul ----------
   let myStatsScope = 'all';

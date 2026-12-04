@@ -8,6 +8,10 @@ Ces textes sont publics : rien d'interne ni de réservé à l'administration.
 """
 
 ENTRIES = [
+    {"id": "2026-12-niveaux-moins-chers", "date": "2026-12-04", "category": "économie", "title": "💰 Niveaux moins chers",
+     "text": "Faire évoluer une commune coûte 3 fois moins : 5 / 10 / 20 / 35 / 50 crédits et 2 / 4 / 8 / 15 / 30 doublons. Les éditions limitées coûtent maintenant le même prix en crédits que les rares (30 / 65 / 125 / 210 / 335), avec toujours le même nombre de doublons."},
+    {"id": "2026-12-club-niveaux", "date": "2026-12-04", "category": "modes", "title": "⚽ Le club a des cartes évoluées",
+     "text": "Au défi du club, les cartes de l'équipe du jour qui peuvent évoluer (communes, rares, éditions limitées) ont maintenant un niveau : 0 à 1 en Facile, 1 à 3 en Normal, 3 à 5 en Difficile. Le niveau s'affiche sur leurs cartes et compte dans leur note."},
     {"id": "2026-12-skin-niveaux", "date": "2026-12-04", "category": "cartes", "title": "⭐ Les cartes évoluées brillent",
      "text": "Une étoile dorée par niveau tourne autour de ta carte, et au niveau 5 elle reçoit un cadre doré gravé. Tout le monde voit que ta carte est au max !"},
     {"id": "2026-12-compo-historique", "date": "2026-12-03", "category": "autre", "title": "📋 Les compos restent dans l'historique",

@@ -44,7 +44,7 @@ give("ana", fan_c, 6)
 i = c.get("/cards/%s/level" % fan_c.id, headers=H["ana"]).json()
 ok(i["eligible"] and i["bonus_card"] and i["effect"] == "+0,75 % de bonus d'équipe" and i["effect_next"] == "+0,85 % de bonus d'équipe" and i["can"], "fiche : effet actuel et suivant (+0,75 % → +0,85 %)")
 r = c.post("/cards/%s/evolve" % fan_c.id, headers=H["ana"])
-ok(r.status_code == 200 and CL.level_of(db, U("ana").id, fan_c.id) == 1 and U("ana").credits == 5000 - 15, "niveau 1 : 5 doublons et 15 crédits (barème des communes)")
+ok(r.status_code == 200 and CL.level_of(db, U("ana").id, fan_c.id) == 1 and U("ana").credits == 5000 - 5, "niveau 1 : 2 doublons et 5 crédits (barème des communes)")
 ok(i["effect_steps"][5] == "+1,25 % de bonus d'équipe", "niveau 5 : +1,25 % (toujours moins qu'un Fan rare à +1,5 %)")
 
 print("3) EFFETS DANS LE MOTEUR")

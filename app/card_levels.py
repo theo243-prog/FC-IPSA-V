@@ -35,16 +35,16 @@ router = APIRouter()
 MAX_LEVEL = 5
 LEVEL_NOTE_BONUS = (0, 3, 5, 8, 11, 15)  # bonus de note cumulé au niveau 0, 1, 2, 3, 4, 5 (renforcé le 17/11/2026, avant 0, 2, 3, 4, 6, 8)
 DUPES_REQUIRED = {                       # doublons consommés pour acheter le niveau 1, 2, 3, 4, 5
-    "commune": [5, 10, 20, 50, 100],
+    "commune": [2, 4, 8, 15, 30],        # 04/12/2026 (demandé par Théo) : ÷3, avant 5/10/20/50/100
     "rare": [1, 3, 5, 12, 25],
     "edition": [1, 3, 5, 8, 10],
     "epique": [1, 1, 1, 1, 1],           # Fan, Loup et équipement seulement (11/11/2026) : leurs doublons épiques et légendaires sont rarissimes
     "legendaire": [1, 1, 1, 1, 1],
 }
 COSTS = {                                # crédits du niveau 1, 2, 3, 4, 5 (novembre 2026 : commune -50 %, rare et édition -30 %)
-    "commune": [15, 30, 60, 100, 160],
+    "commune": [5, 10, 20, 35, 50],          # 04/12/2026 (demandé par Théo) : ÷3, avant 15/30/60/100/160
     "rare": [30, 65, 125, 210, 335],
-    "edition": [40, 85, 170, 280, 450],
+    "edition": [30, 65, 125, 210, 335],      # 04/12/2026 (demandé par Théo) : comme la rare (doublons inchangés), avant 40/85/170/280/450
     "epique": [60, 120, 200, 300, 450],
     "legendaire": [80, 160, 260, 400, 600],
 }
