@@ -159,6 +159,9 @@ vs2, _ = full_vote([("Léo", "Nathan", "Tom"), ("Léo", "Tom", "Nathan"), ("Nath
 sv = c.get("/admin/motm-season", params={"season_id": sid}, headers=A).json(); tot = {r["player"]: r["points"] for r in sv["ranking"]}
 ok(sv["votes"] == 2 and tot == {"Tom": 5 + 5 + 3 + 1 + 3, "Enzo": 3 + 1 + 5, "Léo": 1 + 3 + 5 + 5 + 3, "Nathan": 1 + 3 + 1 + 5, "Hugo": 1}, "les points de TOUS les joueurs votés s'ajoutent (podium ou non) : %s" % tot)
 ok(sv["ranking"][0]["player"] == "Léo" and sv["ranking"][0]["points"] == 17, "Léo mène la saison (17 points)")
+pv = c.post("/admin/motm-season-attach", json={"season_id": sid}, headers=A).json()
+ok(pv["dry_run"] and pv["count"] >= 1 and pv["votes"] == 2 and all(a["vote_id"] not in (vs1, vs2) for a in pv["attached"]), "votes oubliés : l'aperçu liste les votes fermés avant la création de la saison (%d), rien ne change" % pv["count"])
+ok(c.get("/admin/motm-season", params={"season_id": sid}, headers=A).json()["votes"] == 2, "après l'aperçu, la saison compte toujours 2 votes")
 ok(c.get("/admin/motm-season").status_code == 403 and "Saison test" not in c.get("/motm", headers=H["v1"]).text and "season" not in c.get("/motm").text, "classement de la saison : jamais visible des joueurs")
 cl = c.post("/admin/motm-season-close", json={"season_id": sid}, headers=A).json()
 ok(cl["status"] == "ok" and [r["player"] for r in cl["podium"]] == ["Léo", "Tom", "Nathan"] and cl["annonce_privee"][0].startswith("homme de la saison : Léo"), "clôture : classement figé, homme de la saison, 2e et 3e montrés à l'admin")
@@ -167,6 +170,20 @@ ok(not any("Homme de la saison" in m["text"] for m in msgs), "aucune annonce pub
 full_vote([("Hugo", "Lucas", "Nathan")] * 3)
 ok(c.get("/admin/motm-season", params={"season_id": sid}, headers=A).json()["ranking"] == cl["ranking"], "un vote clôturé après la saison ne change pas le classement figé")
 ok(c.post("/admin/motm-season-publish", json={"season_id": sid}, headers=A).status_code == 200 and any("Homme de la saison" in m["text"] and "Léo" in m["text"] for m in c.get("/chat", params={"limit": 200}, headers=H["v1"]).json()["messages"]), "publication du podium dans le chat sur commande")
+
+print("11 bis) VOTES OUBLIÉS AJOUTÉS À UNE SAISON")
+ok(c.post("/admin/motm-season-attach", json={"season_id": sid, "dry_run": False}, headers=A).status_code == 400, "saison clôturée : refusé (classement figé)")
+ok(c.post("/admin/motm-season-attach", json={"dry_run": False}).status_code == 403, "clé admin obligatoire")
+s2 = c.post("/admin/motm-season-create", json={"name": "Saison 2", "starts": "2026-11-01", "ends": "2027-06-30"}, headers=A).json()["id"]
+orphans = [v.id for v in db.query(M.MotmVote).filter(M.MotmVote.status == "closed", M.MotmVote.season_id.is_(None)).all()]
+r = c.post("/admin/motm-season-attach", json={"season_id": s2, "dry_run": False}, headers=A).json()
+db.expire_all()
+ok(r["status"] == "ok" and r["count"] == len(orphans) >= 2 and r["votes"] == len(orphans) and all(vrow(x).season_id == s2 for x in orphans), "rattachement : les %d votes sans saison comptent dans la nouvelle saison" % len(orphans))
+ok(vrow(vs1).season_id == sid and vrow(vs2).season_id == sid, "un vote déjà compté dans une saison ne change pas de saison")
+pts = sum(p.points for p in db.query(M.MotmPoint).filter(M.MotmPoint.vote_id.in_(orphans)).all())
+ok(sum(x["points"] for x in r["ranking"]) == pts, "le classement additionne les points de tous ces votes (%d points)" % pts)
+ok(c.post("/admin/motm-season-attach", json={"season_id": s2, "dry_run": False}, headers=A).json()["count"] == 0, "relancer : plus rien à ajouter")
+c.post("/admin/motm-season-close", json={"season_id": s2}, headers=A)
 
 print("12) SUPPRESSION D'UN COMPTE")
 CLOCK[0] += timedelta(days=1); vx = record().json()["motm_vote"]["id"]; vote("v5", vx, "Lucas", "Hugo", "Tom")

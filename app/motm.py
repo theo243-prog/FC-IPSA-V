@@ -496,6 +496,34 @@ def admin_motm_season(season_id: str = "", db: Session = Depends(get_db)):
     return _season_out(db, _season(db, season_id))
 
 
+class SeasonAttach(BaseModel):
+    season_id: str = ""                  # vide : la saison ouverte la plus récente
+    dry_run: bool = True                 # aperçu par défaut
+
+
+@router.post("/admin/motm-season-attach", dependencies=[Depends(require_admin)])
+def admin_motm_season_attach(payload: SeasonAttach, db: Session = Depends(get_db)):
+    """Rattrapage (branche motm-saison-rattrapage, 04/12/2026, demandé par Théo : la saison 2026 a été créée après 3 votes déjà clôturés) :
+    rattache à une saison OUVERTE les votes clôturés avec résultat qui n'ont pas de saison et dont la fermeture tombe dans ses dates
+    (même règle que close_vote). Leurs points entrent alors dans son classement. Un vote déjà dans une saison n'est jamais déplacé.
+    Aperçu par défaut (dry_run)."""
+    close_due(db)
+    s = _season(db, payload.season_id, "open")
+    if s.status != "open":
+        raise HTTPException(status_code=400, detail="Cette saison est clôturée : son classement est figé")
+    found = [v for v in db.query(MotmVote).filter(MotmVote.status == "closed", MotmVote.season_id.is_(None)).all()
+             if v.closed_at is not None and s.starts <= v.closed_at.strftime("%Y-%m-%d") <= s.ends]
+    found.sort(key=lambda v: v.closed_at)
+    votes = [{"vote_id": v.id, "match": v.match_label, "match_date": v.match_date, "closed": v.closed_at.strftime("%Y-%m-%d"), "ballots": v.ballots,
+              "podium": [p["player"] for p in (json.loads(v.result_json).get("podium") or [])] if v.result_json else []} for v in found]
+    if not payload.dry_run:
+        for v in found:
+            v.season_id = s.id
+        db.commit()
+    return {**_season_out(db, s), "dry_run": payload.dry_run, "attached": votes, "count": len(votes),
+            "status": "aperçu" if payload.dry_run else "ok"}
+
+
 @router.post("/admin/motm-season-close", dependencies=[Depends(require_admin)])
 def admin_motm_season_close(payload: SeasonRef, db: Session = Depends(get_db)):
     close_due(db)
