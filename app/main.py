@@ -1434,8 +1434,8 @@ def admin_set_player_photo(payload: schemas.AdminSetPlayerPhotoRequest, db: Sess
     if payload.tier:
         if payload.tier not in game_logic.TIER_ORDER:
             raise HTTPException(status_code=400, detail="tier doit être : " + ", ".join(game_logic.TIER_ORDER))
-        if payload.tier == "art" and game_logic.card_kind(player) != "joueur":
-            raise HTTPException(status_code=400, detail="Une carte Art est réservée aux vrais joueurs du club")
+        if payload.tier == "art" and game_logic.card_kind(player) not in art_cards.KINDS:
+            raise HTTPException(status_code=400, detail="Une carte Art est réservée aux joueurs et aux fans du club")
         game_logic.set_tier_photo(player, payload.tier, payload.photo_url)
         if payload.tier == "art":
             art_cards.sync(db)                  # image posée : la carte Art du joueur est créée et entre dans le tirage

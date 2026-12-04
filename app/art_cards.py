@@ -2,7 +2,7 @@
 Cartes Art (branche `cartes-art`, 04/12/2026, demandé par Théo) : une illustration artistique de chaque joueur du club,
 la carte la plus rare du jeu (plus rare que la légendaire).
 
-- Rareté `art` (`Tier.art`), UNE carte par vrai joueur (`card_kind == "joueur"`), créée seulement quand son image existe :
+- Rareté `art` (`Tier.art`), UNE carte par vrai joueur ou fan (`KINDS`, fans ajoutés le même jour à la demande de Théo), créée seulement quand son image existe :
   « Photo d'un joueur » avec la rareté « art » (`game_logic.set_tier_photo`), puis `sync` crée la carte. Sans image : pas de
   carte, jamais tirée. Retirer l'image retire la carte du tirage (les exemplaires déjà gagnés restent).
 - Carte de COLLECTION : ne joue nulle part (1v1, tournoi, défi du club, draft), pas de note, pas de niveau. Se vend, s'échange,
@@ -35,6 +35,7 @@ router = APIRouter()
 FEATURE = "art"
 ONE_IN = 1000              # 1 chance sur 1000 par carte tirée (≈ 27 Arts par mois pour ~8 500 packs)
 WEEK_FACTOR = 2            # événement « art_week » : chance doublée
+KINDS = ("joueur", "fan")    # qui peut avoir sa carte Art (ni mascotte, ni équipement, ni carte de collection)
 SETTING = "art_cards"      # app_settings : {"one_in": N}
 RNG = random.Random()      # remplacé dans les tests
 
@@ -90,7 +91,7 @@ def sync(db: Session) -> int:
     have = {pid for (pid,) in db.query(Card.player_id).filter(Card.tier == Tier.art).all()}
     n = 0
     for p in db.query(Player).filter(Player.tier_photos.isnot(None)).all():
-        if p.id not in have and has_image(p) and game_logic.card_kind(p) == "joueur":
+        if p.id not in have and has_image(p) and game_logic.card_kind(p) in KINDS:
             db.add(Card(player_id=p.id, tier=Tier.art, vitesse=0, tir=0)); n += 1
     if n:
         db.flush()
@@ -167,9 +168,9 @@ def admin_view(db: Session = Depends(get_db)):
     drawn = {}
     for d in db.query(ArtDraw).all():
         drawn[d.card_id] = drawn.get(d.card_id, 0) + 1
-    real = sorted((p for p in db.query(Player).all() if game_logic.card_kind(p) == "joueur" and not p.unique_card), key=lambda p: p.name.lower())
+    real = sorted((p for p in db.query(Player).all() if game_logic.card_kind(p) in KINDS and not p.unique_card), key=lambda p: (game_logic.card_kind(p) != "joueur", p.name.lower()))
     cards = {c.player_id: c for c in db.query(Card).filter(Card.tier == Tier.art).all()}
-    rows = [{"joueur": p.name, "image": game_logic.tier_photos(p).get("art") or "— (pas encore)", "tirée": drawn.get(cards[p.id].id, 0) if p.id in cards else 0,
+    rows = [{"joueur": p.name + (" (fan)" if game_logic.card_kind(p) == "fan" else ""), "image": game_logic.tier_photos(p).get("art") or "— (pas encore)", "tirée": drawn.get(cards[p.id].id, 0) if p.id in cards else 0,
              "détenteurs": ", ".join(owners.get(cards[p.id].id, [])) if p.id in cards else ""} for p in real]
     s = features.get(db, FEATURE)
     return {"one_in": one_in(db), "semaine_art": week_active(db), "chance_actuelle": "1 sur %d" % round(1 / chance(db)),

@@ -19,7 +19,7 @@ db = SessionLocal()
 H = {p: {"Authorization": "Bearer " + c.post("/auth/register", json={"pseudo": p, "password": "test1234"}).json()["token"]} for p in ("arto", "bert")}
 U = lambda p: (db.expire_all(), db.query(User).filter_by(pseudo=p).first())[1]
 real = [p for p in db.query(Player).order_by(Player.name).all() if GL.card_kind(p) == "joueur" and not p.unique_card]
-fan = next((p for p in db.query(Player).all() if GL.card_kind(p) != "joueur"), None)
+other = next((p for p in db.query(Player).all() if GL.card_kind(p) not in ("joueur", "fan")), None)
 photo = lambda name, url: c.post("/admin/set-player-photo", json={"player_name": name, "photo_url": url, "tier": "art"}, headers=A)
 arts = lambda: db.query(Card).filter(Card.tier == Tier.art).all()
 
@@ -37,12 +37,34 @@ def open_packs(who, n=1, kind="free"):
 
 print("1) PAS D'IMAGE, PAS DE CARTE")
 ok(not arts() and AC.pool(db) == [], "aucune carte Art tant qu'aucune image n'est posée")
-ok(fan is None or photo(fan.name, "/photos/fan-art.webp").status_code == 400, "un fan, un équipement… ne peut pas avoir de carte Art (vrais joueurs seulement)")
+ok(other is None or photo(other.name, "/photos/x-art.webp").status_code == 400, "un équipement, une mascotte… n'a pas de carte Art (joueurs et fans seulement)")
 r = photo(real[0].name, "/photos/art1.webp"); db.expire_all()
 ok(r.status_code == 200 and len(arts()) == 1 and arts()[0].player_id == real[0].id, "image posée : la carte Art du joueur est créée tout de suite")
 photo(real[1].name, "art2.webp"); db.expire_all()
 ok(len(arts()) == 2 and len(AC.pool(db)) == 2, "deux images : deux cartes dans le tirage")
 art0 = next(a for a in arts() if a.player_id == real[0].id)
+
+fp = Player(name="Supporter Art", poste="FAN"); db.add(fp); db.commit()
+r = photo("Supporter Art", "/photos/fan-art.webp"); db.expire_all()
+fan_art = next((a for a in arts() if a.player_id == fp.id), None)
+ok(r.status_code == 200 and fan_art is not None and len(arts()) == 3, "un fan a aussi sa carte Art")
+u0 = U("bert"); db.add(OwnedCard(user_id=u0.id, card_id=fan_art.id, quantity=1)); db.commit()
+slots = []
+for cat, n in DE.FORMATIONS["1-2-1"].items():
+    for cd in [x for x in db.query(Card).filter(Card.tier.in_([Tier.commune, Tier.rare])).all() if GL.card_kind(x.player) == "joueur" and DE.poste_category(x.player.poste) in (cat, None) and x.id not in {s["card_id"] for s in slots}][:n]:
+        db.add(OwnedCard(user_id=u0.id, card_id=cd.id, quantity=1)); slots.append({"card_id": cd.id, "slot_category": cat})
+db.commit()
+try:
+    DE.validate_team(db, U("bert"), "1-2-1", "pressing", slots, fan_card_id=fan_art.id); fan_ok = False
+except DE.DuelError as e:
+    fan_ok = "(Art) est une carte de collection" in str(e)
+try:
+    DE.validate_team(db, U("bert"), "1-2-1", "pressing", slots); team_ok = True
+except DE.DuelError as e:
+    team_ok = False; print("    ", e)
+ok(team_ok, "(la même équipe sans l'Art du fan est valable)")
+ok(fan_ok, "l'Art d'un fan ne joue pas (ni sur le terrain ni comme Fan)")
+photo("Supporter Art", ""); db.expire_all()
 
 print("2) CHANCE ET SEMAINE ART")
 ok(AC.one_in(db) == 1000 and abs(AC.chance(db) - 0.001) < 1e-12, "1 chance sur 1000 par défaut")
@@ -107,7 +129,7 @@ ok(GL.sell_duplicate(db, U("arto"), art0.id) == 100, "un doublon d'Art se revend
 
 print("7) IMAGE RETIRÉE, COMPTE SUPPRIMÉ")
 photo(real[1].name, ""); db.expire_all()
-ok(len(AC.pool(db)) == 1 and len(arts()) == 2, "image retirée : la carte sort du tirage (les exemplaires restent)")
+ok(len(AC.pool(db)) == 1 and len(arts()) == 3, "image retirée : la carte sort du tirage (les exemplaires restent)")
 v = c.get("/admin/art", headers=A).json()
 ok(v["avec_image"] == 1 and v["tirages"] >= 5 and any(r["joueur"] == real[0].name and "arto" in r["détenteurs"] for r in v["cartes"]), "vue admin : images, tirages, détenteurs")
 uid = U("arto").id

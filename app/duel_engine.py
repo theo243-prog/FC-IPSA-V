@@ -264,6 +264,8 @@ def validate_team(db: Session, user: User, formation: str, tactic: str, slots: l
             raise DuelError("Tu ne possèdes pas la carte Fan sélectionnée")
         if not is_fan(owned.card.player):
             raise DuelError(owned.card.player.name + " n'est pas une carte supporter")
+        if owned.card.tier.value == "art":                     # l'Art d'un fan : carte de collection, elle ne joue pas
+            raise DuelError(owned.card.player.name + " (Art) est une carte de collection : elle ne peut pas être ton Fan")
         fan = owned.card
 
     equipment = []
