@@ -87,6 +87,10 @@ ok(pg["last_result"]["name"] == "Le but de la tête — Intel" and pg["last_resu
 ok(pg["released"][0]["name"] == "Le but de la tête — Intel", "historique des cartes sorties")
 notes = c.get("/notifications", headers=H["ana"]).json()["items"]
 ok(any("Ta carte est sortie" in n["title"] for n in notes), "l'auteur reçoit une notification")
+det = c.get("/players/" + card.player.name + "/detail", params={"tier": "communaute"}).json()
+desc = db.query(CO.CommunityProposal).filter_by(card_id=card.id).first().image_desc
+ok(det["image_desc"] == desc and det["proposed_by"] == "ana", "fiche de la carte sortie : la description de l'image écrite par l'auteur reste visible")
+ok(c.get("/players/" + db.query(Card).filter(Card.tier != Tier.communaute).first().player.name + "/detail").json()["image_desc"] is None, "une autre carte n'a pas de description")
 
 print("6) ÉGALITÉ, JOUR SANS VOIX")
 ok(vote("bob", p3).status_code == 200 and vote("ana", p2).status_code == 200, "vote du 15 : une voix chacune (égalité)")

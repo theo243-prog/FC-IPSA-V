@@ -164,6 +164,14 @@ def tally(db: Session, day: str) -> dict:
     return {pid: n for pid, n in rows if pid in ok}
 
 
+def image_desc_for(db: Session, card) -> str:
+    """Description de l'image écrite par l'auteur de la proposition, montrée sur la fiche de la carte sortie (souvent drôle : on la garde)."""
+    if card is None or card.tier != Tier.communaute:
+        return None
+    p = db.query(CommunityProposal).filter_by(card_id=card.id, status="released").first()
+    return p.image_desc if p else None
+
+
 # ------------------------------------------------------------------ sortie d'une carte
 def release(db: Session, proposal: CommunityProposal, day: str = None, votes: int = None) -> Card:
     """Crée la carte d'une proposition acceptée et la donne à son auteur (sans commit). Le nom est revérifié : refus s'il est pris."""
