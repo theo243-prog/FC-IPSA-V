@@ -49,6 +49,9 @@ def clear_cache() -> None:
 def _hidden_for(db: Session, user: User) -> set:
     """Les cartes dont ce joueur ne doit rien savoir : secrètes, trophées et éditions pas encore commencées qu'il ne possède pas."""
     tiers = [Tier.secrete, Tier.saison] + [Tier(k) for k in game_logic.EDITION_TIERS if game_logic.edition_status(db, k) == "upcoming"]
+    from . import art_cards
+    if not art_cards.allowed(db, user):
+        tiers.append(Tier.art)                         # cartes Art en essai : rien pour ceux qui n'y ont pas accès
     mine = {cid for (cid,) in db.query(OwnedCard.card_id).filter(OwnedCard.user_id == user.id, OwnedCard.quantity > 0).all()}
     return {cid for (cid,) in db.query(Card.id).filter(Card.tier.in_(tiers)).all()} - mine
 

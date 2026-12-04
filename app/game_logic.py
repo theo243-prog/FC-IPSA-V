@@ -33,10 +33,10 @@ TIER_WEIGHTS = {"commune": 75.36, "rare": 15, "gold": 8.29, "epique": 1.2, "lege
 TIER_REF_COUNT = {"gold": 6, "speciale": 6, "epique": 6, "legendaire": 3, "halloween": 5, "noel": 5}
 
 # Valeur de revente d'un doublon, en crédits. Les spéciales et les secrètes valent autant que les épiques ; les éditions limitées autant que les gold.
-DUPLICATE_SELL_VALUE = {"commune": 1, "communaute": 2, "rare": 3, "halloween": 5, "noel": 5, "gold": 5, "secrete": 10, "speciale": 10, "epique": 10, "saison": 25, "legendaire": 50, "numerotee": 0}      # une numérotée n'a jamais de doublon (une carte par exemplaire)
+DUPLICATE_SELL_VALUE = {"commune": 1, "communaute": 2, "rare": 3, "halloween": 5, "noel": 5, "gold": 5, "secrete": 10, "speciale": 10, "epique": 10, "saison": 25, "legendaire": 50, "art": 100, "numerotee": 0}      # une numérotée n'a jamais de doublon (une carte par exemplaire)
 
 # Ordre de rareté, de la plus commune à la plus rare.
-TIER_ORDER = ["commune", "communaute", "rare", "halloween", "noel", "gold", "secrete", "speciale", "epique", "saison", "legendaire", "numerotee"]      # numérotée : hors packs, à part
+TIER_ORDER = ["commune", "communaute", "rare", "halloween", "noel", "gold", "secrete", "speciale", "epique", "saison", "legendaire", "art", "numerotee"]      # art : carte Art (art_cards.py), la plus rare des packs ; numérotée : hors packs, à part
 CUSTOM_EDITION_SLOTS = tuple("ed%d" % i for i in range(1, 13))       # 12 emplacements libres : tu les nommes toi-même (voir define_edition)
 EDITION_TIERS = ("halloween", "noel") + CUSTOM_EDITION_SLOTS      # les éditions limitées : plus rares que la rare, moins que les autres
 
@@ -327,7 +327,7 @@ def pack_weights(db: Session, counts: dict, base_weights: dict, kind: str, user=
 def hidden_collection_tiers(db: Session) -> list:
     """Raretés qui ne comptent pas dans le % de collection et la complétion : trophées de saison, numérotées, et les cartes communauté
     tant que la fonction est en essai."""
-    tiers = [Tier.saison, Tier.numerotee]
+    tiers = [Tier.saison, Tier.numerotee, Tier.art]          # (cartes Art : hors du % de collection, décidé ainsi : sinon 100 % devient impossible)
     if not community_allowed(db):
         tiers.append(Tier.communaute)
     return tiers
@@ -424,11 +424,17 @@ def open_pack_for_user(db: Session, user: User, pack_type: str = "free") -> dict
         random.shuffle(tiers_to_draw)
         plan = [(t, weights) for t in tiers_to_draw]
 
+    from . import art_cards
+    art_draw = art_cards.drawer(db, user)        # carte Art : 1 chance sur 1000 par carte tirée de remplacer la carte (None sans accès)
+    arts = []
     cards_won = []
     new_flags = []
     taken = set()                               # les cartes déjà sorties dans CE pack
     for tier_name, slot_weights in plan:
-        card = _draw_distinct_card(db, tier_name, slot_weights, taken)
+        art = art_draw(taken) if art_draw else None
+        card = art or _draw_distinct_card(db, tier_name, slot_weights, taken)
+        if art:
+            arts.append(art)
         taken.add(card.id)
         owned = get_or_create_owned(db, user, card)
         new_flags.append(owned.quantity == 0)   # première fois qu'on possède cette carte => NEW
@@ -437,6 +443,8 @@ def open_pack_for_user(db: Session, user: User, pack_type: str = "free") -> dict
     if spec.get("slots"):                       # l'ordre des cases ne doit rien révéler
         mixed = list(zip(cards_won, new_flags)); random.shuffle(mixed)
         cards_won, new_flags = [c for c, _ in mixed], [f for _, f in mixed]
+    if arts:
+        art_cards.record(db, user, arts, effective)
 
     db.commit()
 
@@ -585,7 +593,7 @@ def lower_legendary_notes(db) -> int:
 def get_display_note(player: Player, tier: str = "commune", card=None):
     """Note affichée sur la carte. Seuls les joueurs ont une note : Fans et équipements donnent un bonus,
     les stades n'ont ni note ni bonus."""
-    if card_kind(player) != "joueur":
+    if card_kind(player) != "joueur" or tier == "art":      # (carte Art : collection seulement, pas de note)
         return None
     return {"label": "NOTE", "value": card_note(player, tier, card)}
 
@@ -688,6 +696,7 @@ def pack_odds(db: Session) -> dict:
     counts = tier_card_counts(db)
     if not community_allowed(db):                  # cartes communauté en essai : ni comptées ni affichées dans l'aide
         counts = {k: v for k, v in counts.items() if k != "communaute"}
+    counts = {k: v for k, v in counts.items() if k != "art"}       # cartes Art : à part (art_cards.py), pas une rareté du tirage
     packs = {}
     for key, spec in PACK_TYPES.items():
         base = weights_with_editions(db, spec.get("weights") or TIER_WEIGHTS, key, counts)      # + l'édition limitée en cours

@@ -19,7 +19,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
 from .database import Base, engine, get_db, SessionLocal
-from . import game_logic, duel_engine, schemas, schemas_social, weekly, push, schema_upgrades, missions, profiles, challenges, offers, seasons, version, admin_page, welcome, sessions, collection_tools, admin_tools, avatars, cosmetics, chat, swaps, prono, tournament, battlepass, backup, events, auctions, referral, minigame, club, first_steps, shop_cosmetics, motm, card_levels, fatigue, inbox, changelog, ownership, numbered, club_auctions, tactic_trends, player_packs, shop_sounds, draft, duel_stats, features, pantheon, communaute, secret_achievements, dupe_upgrade, fatigue_gel, poppers, advent, all_cards as every_card, rename_player, edition_packs, draft_week, collection_bonus, presence, credit_log, divisions, photo_renames, admin_attempts, match_lineups
+from . import game_logic, duel_engine, schemas, schemas_social, weekly, push, schema_upgrades, missions, profiles, challenges, offers, seasons, version, admin_page, welcome, sessions, collection_tools, admin_tools, avatars, cosmetics, chat, swaps, prono, tournament, battlepass, backup, events, auctions, referral, minigame, club, first_steps, shop_cosmetics, motm, card_levels, fatigue, inbox, changelog, ownership, numbered, club_auctions, tactic_trends, player_packs, shop_sounds, draft, duel_stats, features, pantheon, communaute, secret_achievements, dupe_upgrade, fatigue_gel, poppers, advent, all_cards as every_card, rename_player, edition_packs, draft_week, collection_bonus, presence, credit_log, divisions, photo_renames, admin_attempts, match_lineups, art_cards
 from sqlalchemy import or_, func
 from .models import (User, Card, Player, OwnedCard, PackState, Listing, Tier, Match, MatchGoal, MatchAssist,
                      Team, TeamSlot, Duel, MatchProposal, UpcomingMatch, MatchMoment, JobRun, PushSubscription, NotifPref, NotifState, PushOutbox, AppSetting, CardUsage)
@@ -65,6 +65,7 @@ app.include_router(poppers.router)              # poppers au shop : une personne
 app.include_router(fatigue_gel.router)          # gel de fatigue au shop : 5 matchs 1v1 sans fatigue (50 crédits, le prix double à chaque achat du jour)
 app.include_router(features.router)             # fonctions en essai : cachées aux joueurs sauf aux comptes choisis, sorties ensemble
 app.include_router(secret_achievements.router)  # Succès secrets (en essai)
+app.include_router(art_cards.router)            # Cartes Art : illustration de chaque joueur, 1 carte tirée sur 1000 (en essai)
 app.include_router(communaute.router)           # Cartes de la communauté : propositions, tri par l'admin, vote du jour (en essai)
 app.include_router(pantheon.router)             # Panthéon : palmarès des saisons et des tournois, records du jeu et du club (en essai)
 app.include_router(duel_stats.router)           # mes stats 1v1 (bilan, face à face, cartes, buteurs), visibles par moi seul
@@ -127,7 +128,7 @@ def card_out(card: Card) -> dict:
         "trophy": seasons.trophy_info(card.player) if card.tier == Tier.saison else None,       # trophée de saison : rang, titre et mois
         "bonus": collection_bonus.info(card.player) if card.tier == Tier.saison else None,     # récompense secrète : Prisme ou Couronne noire
         "proposed_by": getattr(card.player, "proposed_by", None),    # carte de la communauté : pseudo de son auteur
-        "photo_size": getattr(card, "photo_size", None) or "classique",  # « maxi » : la photo remplit toute la carte (photo avec un fond)
+        "photo_size": getattr(card, "photo_size", None) or ("maxi" if card.tier == Tier.art else "classique"),      # (une carte Art : l'illustration couvre toute la carte)  # « maxi » : la photo remplit toute la carte (photo avec un fond)
     }
 
 
@@ -376,6 +377,7 @@ def get_collection(request: Request, user: User = Depends(get_current_user), db:
     out = []
     upcoming = {k for k in game_logic.EDITION_TIERS if game_logic.edition_status(db, k) == "upcoming"}
     community_on = game_logic.community_allowed(db, user)
+    art_on = art_cards.allowed(db, user)                 # cartes Art en essai : visibles seulement avec accès
     for c in all_cards:
         if c.tier.value in upcoming and not owned_rows.get(c.id, 0):
             continue                                   # édition pas encore commencée : ses cartes restent une surprise
@@ -385,6 +387,8 @@ def get_collection(request: Request, user: User = Depends(get_current_user), db:
             continue                                   # exemplaire numéroté : seulement ceux qu'on possède (jamais de case « ? »)
         if c.tier == Tier.communaute and not owned_rows.get(c.id, 0) and not reveal and not community_on:
             continue                                   # carte de la communauté en essai : cachée à ceux qui n'y ont pas accès
+        if c.tier == Tier.art and not owned_rows.get(c.id, 0) and not reveal and not art_on:
+            continue                                   # carte Art en essai : cachée à ceux qui n'y ont pas accès
         qty = owned_rows.get(c.id, 0)
         row = {**(with_level(card_out(c), lv.get(c.id, 0) if qty > 0 else 0) if (qty > 0 or reveal) else locked_out(c)), "quantity": qty}
         if qty > 0:
@@ -616,6 +620,7 @@ def get_user_collection(pseudo: str, request: Request, db: Session = Depends(get
     lv = card_levels.levels_for(db, user.id)               # ses copies évoluées
     upcoming = {k for k in game_logic.EDITION_TIERS if game_logic.edition_status(db, k) == "upcoming"}
     community_on = game_logic.community_allowed(db)
+    art_on = art_cards.allowed(db)
     out = []
     for c in all_cards:
         qty = owned_rows.get(c.id, 0)
@@ -627,6 +632,8 @@ def get_user_collection(pseudo: str, request: Request, db: Session = Depends(get
             continue                                   # exemplaire numéroté : seulement ceux qu'il possède
         if c.tier == Tier.communaute and not qty and not reveal and not community_on:
             continue                                   # carte de la communauté en essai : pas de case « ? » chez les autres
+        if c.tier == Tier.art and not qty and not reveal and not art_on:
+            continue                                   # carte Art en essai : pas de case « ? » chez les autres
         out.append({**(with_level(card_out(c), lv.get(c.id, 0) if qty > 0 else 0) if (qty > 0 or reveal) else locked_out(c)), "quantity": qty})
     return out
 
@@ -1072,6 +1079,7 @@ def admin_delete_user(payload: schemas.AdminDeleteUserRequest, db: Session = Dep
     secret_achievements.on_user_deleted(db, user.id)                                      # ses succès secrets
     divisions.on_user_deleted(db, user.id)                                                # ses divisions de saison
     credit_log.on_user_deleted(db, user.id)                                               # son historique des crédits (après les remboursements ci-dessus)
+    art_cards.on_user_deleted(db, user.id)                                                # ses tirages de cartes Art
     db.query(CardUsage).filter_by(user_id=user.id).delete()                               # ses cartes alignées (tournoi, défi du club), comme ses matchs 1v1
     db.query(challenges.DirectChallenge).filter_by(target_id=user.id).delete()           # les défis privés qui lui étaient adressés
     db.query(Listing).filter_by(seller_id=user.id).delete()
@@ -1426,7 +1434,11 @@ def admin_set_player_photo(payload: schemas.AdminSetPlayerPhotoRequest, db: Sess
     if payload.tier:
         if payload.tier not in game_logic.TIER_ORDER:
             raise HTTPException(status_code=400, detail="tier doit être : " + ", ".join(game_logic.TIER_ORDER))
+        if payload.tier == "art" and game_logic.card_kind(player) != "joueur":
+            raise HTTPException(status_code=400, detail="Une carte Art est réservée aux vrais joueurs du club")
         game_logic.set_tier_photo(player, payload.tier, payload.photo_url)
+        if payload.tier == "art":
+            art_cards.sync(db)                  # image posée : la carte Art du joueur est créée et entre dans le tirage
         db.commit()
         return {"status": "ok", "player": player.name, "tier": payload.tier, "photo_url": payload.photo_url or None,
                 "photos_par_rarete": game_logic.tier_photos(player), "photo_par_defaut": player.photo_url}
@@ -2297,6 +2309,7 @@ def _background_tick():
     _tick(advent.tick)                      # calendrier de l'avent : notification du matin (8 h)
     _tick(every_card.tick)                   # comptes « toutes les cartes » : chaque nouvelle carte donnée tout de suite
     _tick(motm.tick)                        # fin des votes « homme du match » (24 h)
+    _tick(art_cards.tick)                   # cartes Art : la carte d'un joueur dont l'image vient d'être posée
     _tick(communaute.tick)                  # cartes de la communauté : résultat du vote du jour (20 h)
     _tick(draft.tick)                       # mode draft : parties abandonnées, tours écoulés
     _tick(draft_week.tick)                  # semaine draft du mois : tirage, annonce 48 h avant, ouverture, podium à la fermeture
