@@ -116,6 +116,7 @@ def summarize(path: str, payload) -> str:
         if name == "motm-close": return "Vote homme du match clôturé tout de suite"
         if name == "motm-cancel": return "Vote homme du match annulé"
         if name == "motm-season-create": return "Saison des votes « %s » créée (%s → %s)" % (_s(p, "name"), _s(p, "starts"), _s(p, "ends"))
+        if name == "motm-season-attach": return ("Aperçu : " if p.get("dry_run", True) else "") + "votes oubliés ajoutés à la saison des votes"
         if name == "motm-season-close": return "Saison des votes clôturée (classement figé)"
         if name == "motm-season-publish": return "Podium de la saison des votes publié dans le chat"
         if name == "chat-silent": return "Annonces automatiques du chat %s pour %s" % ("coupées" if p.get("enabled", True) else "rétablies", who)
