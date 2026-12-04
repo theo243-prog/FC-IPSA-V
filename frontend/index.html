@@ -149,6 +149,21 @@
   .tm-auto{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0 8px;} .tm-auto .tm-hint{margin:0;}
   /* ---- Niveaux de cartes ---- */
   .card-stats .lvl-chip{background:linear-gradient(135deg,#FFD36A,#F08A24) !important;color:#3A1B00 !important;font-weight:800;}
+  /* Cartes évoluées : une étoile par niveau tourne le long du bord (dans la carte) ; au niveau 5, cadre doré gravé avec losanges aux coins et reflet. */
+  .lv-orbit{position:absolute;inset:6px;pointer-events:none;z-index:5;}
+  .lv-orbit .lv-x{position:absolute;inset:0;animation:lvX 9s linear infinite;}
+  .lv-orbit .lv-y{position:absolute;inset:0;animation:lvY 9s linear infinite;}
+  .lv-orbit .lv-x,.lv-orbit .lv-y{animation-delay:var(--d,0s);}
+  .lv-orbit .lv-star{position:absolute;left:0;top:0;transform:translate(-50%,-50%);font-size:13px;line-height:1;color:#FFD84D;text-shadow:0 0 2px #7a4b00,0 0 5px rgba(255,200,60,.9);}
+  @keyframes lvX{0%{transform:translateX(0)}20%{transform:translateX(100%)}50%{transform:translateX(100%)}70%{transform:translateX(0)}100%{transform:translateX(0)}}
+  @keyframes lvY{0%{transform:translateY(0)}20%{transform:translateY(0)}50%{transform:translateY(100%)}70%{transform:translateY(100%)}100%{transform:translateY(0)}}
+  .lv5-frame{position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:4;box-shadow:inset 0 0 0 3px #C9971F,inset 0 0 0 4px #FFF1B8,inset 0 0 0 6px #A87410,inset 0 0 12px rgba(255,209,90,.55);overflow:hidden;}
+  .lv5-frame::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 35%,rgba(255,240,180,.45) 48%,transparent 60%);background-size:300% 100%;animation:lv5Sheen 4.5s ease-in-out infinite;mix-blend-mode:screen;}
+  .lv5-frame i{position:absolute;width:9px;height:9px;transform:rotate(45deg);background:linear-gradient(135deg,#FFF1B8,#D4A531 55%,#8A5E0C);box-shadow:0 0 0 1px #5a3d06,0 0 6px rgba(255,210,90,.8);}
+  .lv5-frame i:nth-child(1){top:2px;left:2px}.lv5-frame i:nth-child(2){top:2px;right:2px}.lv5-frame i:nth-child(3){bottom:2px;left:2px}.lv5-frame i:nth-child(4){bottom:2px;right:2px}
+  @keyframes lv5Sheen{0%,55%{background-position:100% 0}100%{background-position:-50% 0}}
+  .lv-orbit.lv5 .lv-star{font-size:14px;}
+  @media (prefers-reduced-motion: reduce){.lv-orbit .lv-x,.lv-orbit .lv-y,.lv5-frame::after{animation:none !important;}.lv5-frame::after{display:none;}}
   .lvl-box{margin-top:14px;border:1px solid var(--border);border-radius:12px;padding:10px 12px;background:var(--bg-sunk);font-size:13px;}
   .lvl-box h4{margin:0 0 6px;font-size:14px;} .lvl-box .lvl-pips{letter-spacing:3px;font-size:15px;}
   .lvl-box table{width:100%;border-collapse:collapse;margin:6px 0;font-size:12px;} .lvl-box td,.lvl-box th{padding:3px 4px;text-align:center;border-bottom:1px solid var(--border);}
@@ -2010,6 +2025,14 @@
   function crestImgHTML(card){ return card.player_photo_url ? '<img class="crest-img" src="' + escapeHtml(card.player_photo_url) + '" alt="">' : itemMedalHTML(card); }
   function markPhotoCard(el, card){ if (usesBgPhoto(card) && el.querySelector('.card-bgphoto')) el.classList.add('has-photo'); }
 
+  // Carte évoluée : une étoile en orbite par niveau (1 à 5), réparties le long du bord ; niveau 5 : cadre doré gravé en plus.
+  function levelFxHTML(card){
+    const lv = Math.max(0, Math.min(5, parseInt(card && card.level, 10) || 0));
+    if (!lv) return '';
+    let stars = '';
+    for (let i = 0; i < lv; i++) stars += '<span class="lv-x" style="--d:' + (-9 * i / lv).toFixed(2) + 's"><span class="lv-y" style="--d:' + (-9 * i / lv).toFixed(2) + 's"><span class="lv-star">★</span></span></span>';
+    return (lv === 5 ? '<span class="lv5-frame" aria-hidden="true"><i></i><i></i><i></i><i></i></span>' : '') + '<span class="lv-orbit' + (lv === 5 ? ' lv5' : '') + '" aria-hidden="true">' + stars + '</span>';
+  }
   function cardFrontHTML(card){
     const kind = cardKind(card);
     let statsRow, posteLabel, midHTML;
@@ -2058,7 +2081,7 @@
     const isBonus = kind === 'prisme' || kind === 'couronne';
     const bonusFx = kind === 'prisme' ? '<span class="bx-ring" aria-hidden="true"></span><span class="bx-sheen" aria-hidden="true"></span><span class="bx-sparks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>'
       : kind === 'couronne' ? '<span class="bx-ring" aria-hidden="true"></span><span class="bx-sheen" aria-hidden="true"></span><span class="bx-crown" aria-hidden="true">👑</span>' : '';
-    return formBar + (kind === 'trophee' || isBonus ? '' : editionDecor(card.tier)) + bgPhoto + bonusFx + '<div class="card-top"><span class="card-tier-label">'+(isBonus ? (kind === 'prisme' ? 'Prisme' : 'Couronne') : kind === 'trophee' && trophyKindLabel(trophyParts(card)) ? trophyKindLabel(trophyParts(card)) : tierLabel(card.tier))+'</span><span class="card-poste">'+posteLabel+'</span></div>'+
+    return formBar + (kind === 'trophee' || isBonus ? '' : editionDecor(card.tier)) + bgPhoto + bonusFx + levelFxHTML(card) + '<div class="card-top"><span class="card-tier-label">'+(isBonus ? (kind === 'prisme' ? 'Prisme' : 'Couronne') : kind === 'trophee' && trophyKindLabel(trophyParts(card)) ? trophyKindLabel(trophyParts(card)) : tierLabel(card.tier))+'</span><span class="card-poste">'+posteLabel+'</span></div>'+
       '<div class="card-mid">'+midHTML+'</div>'+
       '<div><div class="card-name"></div>'+statsRow+'</div>'+
       crestIco('card-watermark');
@@ -2816,7 +2839,7 @@
   })();
 
   // ---------- Numéro de version : « Site » (cette page) et « Serveur » doivent afficher le MÊME numéro ----------
-  const SITE_VERSION = '2026.12.03.1';
+  const SITE_VERSION = '2026.12.04.1';
   (async function showVersions(){
     const el = document.getElementById('siteVersionText'); if (!el) return;
     let srv = null; try { srv = (await (await fetch(API_BASE + '/version')).json()).version; } catch(e) { srv = null; }
