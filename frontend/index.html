@@ -148,6 +148,9 @@
   .form-bar i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,#E5484D,#F5A524 50%,#30A46C);background-size:200% 100%;}
   .tm-auto{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0 8px;} .tm-auto .tm-hint{margin:0;}
   /* ---- Niveaux de cartes ---- */
+  .comm-desc{margin:10px 0 0;padding:10px 12px;border-radius:10px;background:var(--bg-sunk);border-left:3px solid var(--accent);font-size:13px;line-height:1.45;text-align:left;overflow-wrap:anywhere;}
+  .comm-desc-h{display:block;font-size:11.5px;font-weight:700;color:var(--text-muted);margin-bottom:3px;}
+  .comm-desc q{font-style:italic;}
   .card-stats .lvl-chip{background:linear-gradient(135deg,#FFD36A,#F08A24) !important;color:#3A1B00 !important;font-weight:800;}
   /* Cartes évoluées : une étoile par niveau tourne le long du bord (dans la carte) ; au niveau 5, cadre doré gravé avec losanges aux coins et reflet. */
   .lv-orbit{position:absolute;inset:6px;pointer-events:none;z-index:5;}
@@ -2285,7 +2288,8 @@
         inner = '<div class="player-note"><span class="num-badge big">N° ' + np.number + '/' + np.total + '</span><small>' + escapeHtml(np.title) + ' — ' + escapeHtml(np.subject) + ' · exemplaire unique d\'une série de ' + np.total + '. Il ne joue pas en match et ne sort jamais d\'un pack.' + (np.title === 'Édition Noire' ? ' Il s\'obtient aux 🖤 Enchères du club (onglet Marché).' : '') + '</small></div><div class="series-box" id="seriesBox"></div>';
       } else if (kind === 'communaute') {
         const by = p.proposed_by || (card && card.proposed_by);
-        inner = '<div class="player-note">💡<small>' + (by ? 'Une idée de <b>' + escapeHtml(by) + '</b>, devenue une carte de la communauté.' : 'Une idée des joueurs, devenue une carte de la communauté.') + '<br>Carte de collection : elle ne joue pas en match.</small></div>';
+        inner = '<div class="player-note">💡<small>' + (by ? 'Une idée de <b>' + escapeHtml(by) + '</b>, devenue une carte de la communauté.' : 'Une idée des joueurs, devenue une carte de la communauté.') + '<br>Carte de collection : elle ne joue pas en match.</small></div>' +
+          (p.image_desc ? '<div class="comm-desc"><span class="comm-desc-h">🖼️ L\'image demandée' + (by ? ' par ' + escapeHtml(by) : '') + '</span><q>' + escapeHtml(p.image_desc) + '</q></div>' : '');
       } else if (kind === 'ecusson') {
         inner = '<div class="player-note">🛡️<small>Adversaire du club. Carte de collection : elle ne joue pas en match.</small></div>';
       } else if (kind === 'moment') {
@@ -2839,7 +2843,7 @@
   })();
 
   // ---------- Numéro de version : « Site » (cette page) et « Serveur » doivent afficher le MÊME numéro ----------
-  const SITE_VERSION = '2026.12.04.1';
+  const SITE_VERSION = '2026.12.04.2';
   (async function showVersions(){
     const el = document.getElementById('siteVersionText'); if (!el) return;
     let srv = null; try { srv = (await (await fetch(API_BASE + '/version')).json()).version; } catch(e) { srv = null; }

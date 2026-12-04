@@ -466,6 +466,7 @@ def player_detail(player_name: str, tier: str = "commune", db: Session = Depends
         "surnom": player.surnom,
         "numero": player.numero,
         "proposed_by": player.proposed_by,       # carte de la communauté : pseudo de son auteur
+        "image_desc": communaute.image_desc_for(db, card),      # carte de la communauté : l'image demandée par son auteur, telle qu'il l'a écrite
     }
 
 
