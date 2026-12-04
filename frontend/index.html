@@ -938,7 +938,7 @@
   .cv-tilt{transform-style:preserve-3d;transition:transform .5s cubic-bezier(.2,.8,.2,1);}
   .cv-tilt.moving{transition:transform .08s linear;}
   .cv-scale{transform-origin:center center;}
-  .cv-scale .card{pointer-events:none;box-shadow:0 30px 60px rgba(0,0,0,.55);cursor:default;}
+  .cv-scale .card{isolation:isolate;pointer-events:none;box-shadow:0 30px 60px rgba(0,0,0,.55);cursor:default;}
   .cv-scale .card:hover{transform:none;}
   .cv-glare{position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:6;mix-blend-mode:soft-light;background:radial-gradient(circle at var(--mx,50%) var(--my,30%),rgba(255,255,255,.75) 0%,rgba(255,255,255,.18) 25%,rgba(255,255,255,0) 55%);opacity:.9;}
   .cv-foil{position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:5;mix-blend-mode:color-dodge;opacity:.42;
@@ -2316,9 +2316,12 @@
     document.body.appendChild(ov);
     const prevFocus = document.activeElement;
     const fit = () => {          // la carte garde sa taille de départ (ses textes et sa photo restent bien placés) et on l'agrandit pour remplir l'écran
+      scaleBox.style.zoom = '1';   // mesure à la taille normale
       const w = el.offsetWidth || 122, h = el.offsetHeight || 183;
       const k = Math.max(1, Math.min((innerHeight - 130) / h, (innerWidth - 32) / w));
-      scaleBox.style.transform = 'scale(' + k.toFixed(3) + ')';
+      // zoom et non transform: scale : la carte est vraiment dessinée en grand ; avec scale, le navigateur dessine la petite carte
+      // puis l'étire dès qu'elle s'incline en 3D, et elle devient floue
+      scaleBox.style.zoom = k.toFixed(3);
       scaleBox.style.width = w + 'px'; scaleBox.style.height = h + 'px';
       ov.querySelector('.cv-stage').style.cssText = 'width:' + Math.round(w * k) + 'px;height:' + Math.round(h * k) + 'px;';
     };
@@ -2947,7 +2950,7 @@
   })();
 
   // ---------- Numéro de version : « Site » (cette page) et « Serveur » doivent afficher le MÊME numéro ----------
-  const SITE_VERSION = '2026.12.04.4';
+  const SITE_VERSION = '2026.12.04.5';
   (async function showVersions(){
     const el = document.getElementById('siteVersionText'); if (!el) return;
     let srv = null; try { srv = (await (await fetch(API_BASE + '/version')).json()).version; } catch(e) { srv = null; }
