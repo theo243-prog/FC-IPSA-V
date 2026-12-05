@@ -891,6 +891,9 @@
   .listing-text{font-size:13px;flex:1;min-width:170px;}
   .listing-text b{font-weight:700;}
   .listing-meta{font-size:11px;color:var(--text-muted);}
+  .own-tag{display:inline-block;font-size:11px;font-weight:600;padding:1px 7px;border-radius:999px;margin-left:6px;vertical-align:middle;white-space:nowrap;} /* déjà possédée ou non (marché) */
+  .own-tag.own-yes{background:rgba(34,197,94,.15);color:#16a34a;}
+  .own-tag.own-no{background:rgba(245,158,11,.18);color:#d97706;}
   .empty-state{text-align:center;color:var(--text-muted);font-size:14px;padding:34px 20px;border:2px dashed var(--border);border-radius:6px;}
 
   .shop-item{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--bg-elevated);border:1px solid var(--border);border-left:5px solid var(--accent);border-radius:0 8px 8px 0;padding:14px 16px;margin-bottom:10px;}
@@ -1918,7 +1921,7 @@
       document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
       if (btn.dataset.tab === 'pack') loadFirstSteps();          // un objectif a pu être fait dans un autre onglet (chat, 1v1, profil)
       if (btn.dataset.tab === 'collection') loadCollection();
-      if (btn.dataset.tab === 'marche') { loadCollection().then(renderMarketForm); loadListings(); loadOffers(); loadTradeHistory(); loadSwaps(); }
+      if (btn.dataset.tab === 'marche') { loadCollection().then(() => { renderMarketForm(); loadListings(); }); loadOffers(); loadTradeHistory(); loadSwaps(); }
       if (btn.dataset.tab === 'chat') startChat(); else stopChat();
       if (btn.dataset.tab === 'tournoi') startTournament(); else stopTournament();
       if (btn.dataset.tab === 'shop') loadShop();
@@ -2962,7 +2965,7 @@
   })();
 
   // ---------- Numéro de version : « Site » (cette page) et « Serveur » doivent afficher le MÊME numéro ----------
-  const SITE_VERSION = '2026.12.04.7';
+  const SITE_VERSION = '2026.12.05.1';
   (async function showVersions(){
     const el = document.getElementById('siteVersionText'); if (!el) return;
     let srv = null; try { srv = (await (await fetch(API_BASE + '/version')).json()).version; } catch(e) { srv = null; }
@@ -4803,7 +4806,7 @@
     root.innerHTML = ''; const wrap = document.createElement('div'); wrap.className = 'listings';
     list.forEach(a => {
       const row = document.createElement('div'); row.className = 'listing auction'; const end = auctionsState.t0 + a.seconds_left * 1000;
-      row.innerHTML = '<div class="mini-badge tier-' + a.card.tier + noirClass(a.card) + '">' + escapeHtml(a.card.player_name.slice(0, 2)) + '</div><div class="listing-text"><b>' + (a.mine ? 'Toi' : pseudoLink(a.seller_pseudo)) + '</b> met <b>' + escapeHtml(a.card.player_name) + '</b> (' + tierLabel(a.card.tier) + ')' + (a.level ? ' <b>Niv. ' + a.level + '</b>' : '') + ' aux enchères' + (a.level ? ' <span class="muted">(niveau ' + a.level + ', perdu si tu as déjà un niveau ≥ ' + a.level + ')</span>' : '') +
+      row.innerHTML = '<div class="mini-badge tier-' + a.card.tier + noirClass(a.card) + '">' + escapeHtml(a.card.player_name.slice(0, 2)) + '</div><div class="listing-text"><b>' + (a.mine ? 'Toi' : pseudoLink(a.seller_pseudo)) + '</b> met <b>' + escapeHtml(a.card.player_name) + '</b> (' + tierLabel(a.card.tier) + ')' + (a.level ? ' <b>Niv. ' + a.level + '</b>' : '') + ' aux enchères' + (a.mine ? '' : ownedTag(a.card)) + (a.level ? ' <span class="muted">(niveau ' + a.level + ', perdu si tu as déjà un niveau ≥ ' + a.level + ')</span>' : '') +
         '<div class="listing-meta">' + (a.current_bid === null ? 'Départ : ' + a.start_price + ' crédits · aucune enchère' : 'Meilleure enchère : <b>' + a.current_bid + ' crédits</b> par ' + (a.i_am_top ? 'toi 🏆' : pseudoLink(a.top_bidder)) + ' (' + a.bids + ' enchère' + (a.bids > 1 ? 's' : '') + ')') + ' · ⏱ <span class="auc-left" data-end="' + end + '">' + fmtLeft(a.seconds_left) + '</span></div></div>';
       linkCardSheet(row, a.card);
       const act = document.createElement('div'); act.className = 'auc-actions';
@@ -4974,6 +4977,12 @@
     } catch(e) { toast(e.message); }
   }
 
+  function ownedTag(card){ // marché : la carte en vente est-elle déjà dans ma collection ?
+    if (!token || !myCollection.length || !card) return '';
+    const c = myCollection.find(x => x.id === card.id), q = c ? c.quantity : 0;
+    return q > 0 ? '<span class="own-tag own-yes" title="Tu as déjà cette carte">✅ Tu l\'as (×' + q + ')</span>'
+                 : '<span class="own-tag own-no" title="Cette carte n\'est pas dans ta collection">🆕 Il te manque</span>';
+  }
   function renderListings(listings){
     const root = document.getElementById('listingsEl');
     if (!listings.length){
@@ -4987,7 +4996,7 @@
       const row = document.createElement('div'); row.className = 'listing';
       row.innerHTML =
         '<div class="mini-badge tier-' + l.card.tier + noirClass(l.card) + '">' + escapeHtml(l.card.player_name.slice(0,2)) + '</div>' +
-        '<div class="listing-text"><b>' + (mine ? 'Toi' : pseudoLink(l.seller_pseudo)) + '</b> vend <b>' + escapeHtml(l.card.player_name) + '</b> (' + tierLabel(l.card.tier) + ') pour <b>' + l.price + ' crédits</b>' +
+        '<div class="listing-text"><b>' + (mine ? 'Toi' : pseudoLink(l.seller_pseudo)) + '</b> vend <b>' + escapeHtml(l.card.player_name) + '</b> (' + tierLabel(l.card.tier) + ') pour <b>' + l.price + ' crédits</b>' + (mine ? '' : ownedTag(l.card)) +
         '<div class="listing-meta">' + (l.card.display_note ? ('⭐ ' + l.card.display_note.value) : cardKind(l.card) === 'fan' ? '🎉 Supporter' : cardKind(l.card) === 'numerotee' ? '<span class="num-badge">' + numBadgeText(l.card) + '</span>' : itemIcon(l.card) + ' Carte de collection') + (l.level ? ' · <b>Niv. ' + l.level + '</b> <span title="Si tu as déjà cette carte au niveau ' + l.level + ' ou plus, tu gardes ton niveau">(niveau ' + l.level + ', perdu si tu as déjà un niveau ≥ ' + l.level + ')</span>' : '') + '</div></div>';
       linkCardSheet(row, l.card);
       const btn = document.createElement('button');
