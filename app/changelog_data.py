@@ -8,6 +8,8 @@ Ces textes sont publics : rien d'interne ni de réservé à l'administration.
 """
 
 ENTRIES = [
+    {"id": "2026-12-marche-deja-possedee", "date": "2026-12-05", "category": "autre", "title": "✅ Le marché te dit si tu as déjà la carte",
+     "text": "À côté de chaque annonce et enchère, « ✅ Tu l'as » ou « 🆕 Il te manque ». Plus besoin de retourner voir ta collection pour savoir si une carte la complète."},
     {"id": "2026-12-niveaux-moins-chers", "date": "2026-12-04", "category": "économie", "title": "💰 Niveaux moins chers",
      "text": "Faire évoluer une commune coûte 3 fois moins : 5 / 10 / 20 / 35 / 50 crédits et 2 / 4 / 8 / 15 / 30 doublons. Les éditions limitées coûtent maintenant le même prix en crédits que les rares (30 / 65 / 125 / 210 / 335), avec toujours le même nombre de doublons."},
     {"id": "2026-12-club-niveaux", "date": "2026-12-04", "category": "modes", "title": "⚽ Le club a des cartes évoluées",
