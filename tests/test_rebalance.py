@@ -14,6 +14,8 @@ from app.database import SessionLocal
 from app import (fatigue as FA, duel_engine as DE, game_logic as GL, tournament as TN, card_levels as CL, missions as MI,
                  tactic_trends as TT, club as CLB)
 from app.models import User, Card, Player, OwnedCard, Tier, Duel, JobRun
+from app import loup as LOUP
+LOUP.MOON_OVERRIDE, LOUP.HOWL_ENABLED = False, False      # (ni pleine lune ni hurlement : les crédits du Loup restent ceux du barème)
 c = TestClient(app); FAILS = []
 def ok(cond, msg):
     print(("  OK   " if cond else "  ÉCHEC ") + msg)
@@ -99,13 +101,14 @@ give("cleo", card("Lucas"))
 spec = {**team, "captain_card_id": None, "mascot_card_id": wolf_l.id}
 a0 = U("ana").credits
 TN.simulate(TN._prepare(db, U("ana"), spec), TN._prepare(db, U("bob"), {**team, "captain_card_id": None})); db.commit()
-ok(U("ana").credits == a0, "tournoi : aucun crédit du Loup")
+ok(U("ana").credits == a0, "tournoi : la simulation seule ne verse rien (le Loup est payé quand le match du tournoi est joué, tournament._resolve)")
 CLB.today = lambda: "2026-11-20"
 a0 = U("ana").credits
 lv = c.get("/club", headers=H["ana"]).json()["levels"][0]["level"]
 r = c.post("/club/%s/play" % lv, json={**team, "mascot_card_id": wolf_l.id}, headers=H["ana"]).json()
 gain = r["club"]["credits"] if r["club"].get("rewarded") else 0
-ok(U("ana").credits - a0 == gain and not r["lineups"]["challenger"]["mascot"]["credits_won"], "défi du club : aucun crédit du Loup (seulement la récompense du club, %d)" % gain)
+ok(U("ana").credits - a0 == gain + 5 and r["lineups"]["challenger"]["mascot"]["credits_won"] == 5 and r["club"]["loup_credits"] == 5,
+   "défi du club : le Loup rapporte aussi ses crédits depuis décembre 2026 (5 + récompense du club %d)" % gain)
 
 print("5) ÉQUIPEMENT : MOINS DE FATIGUE")
 ok(GL.EQUIPMENT_FATIGUE_REDUCTION == {"commune": 0.05, "rare": 0.10, "epique": 0.15, "legendaire": 0.25} and GL.EQUIPMENT_FATIGUE_MAX == 0.25, "réductions 5 / 10 / 15 / 25 %, plafond 25 %")

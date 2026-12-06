@@ -306,6 +306,13 @@ def play(level: str, payload: TeamPayload, user: User = Depends(get_current_user
     res = tournament.simulate(mine, club_side(db, level, row))
     res["lineups"]["defender"]["club_bonus_pct"] = round(spec["bonus"] * 100)          # (affiché dans les compositions du récit)
     su, sc = res["score"]; pens = res["pens"]
+    loup_won, howls = 0, {}                                   # le Loup rapporte aussi ses crédits ici (plafond du jour commun, module loup)
+    if mascot is not None:
+        from . import loup
+        loup_won = loup.pay(db, user, mascot, "club", howls)
+        res["lineups"]["challenger"]["mascot"]["credits_won"] = loup_won
+        if howls.get(user.pseudo):
+            res["lineups"]["challenger"]["mascot"]["howl"] = howls[user.pseudo]
     won = (pens[0] > pens[1]) if pens else su > sc
     first = won and not rewarded_today(db, user.id, level, day)
     credits = pass_points = 0
@@ -326,7 +333,8 @@ def play(level: str, payload: TeamPayload, user: User = Depends(get_current_user
             "tactics": {"challenger": payload.tactic, "defender": row.tactic}, "events": res["events"], "lineups": res["lineups"],
             "club": {"level": level, "label": spec["label"], "icon": spec["icon"], "won": won, "bonus_pct": round(spec["bonus"] * 100), "pens": list(pens) if pens else None,
                      "rewarded": first, "credits": credits, "pass_points": pass_points, "tries_left": left, "tries_max": TRIES_PER_DAY,
-                     "hard_wins": profiles._counter(db, user.id, "club_hard_wins"), "title_wins": TITLE_WINS},
+                     "hard_wins": profiles._counter(db, user.id, "club_hard_wins"), "title_wins": TITLE_WINS,
+                     "loup_credits": loup_won, "loup_howl": howls.get(user.pseudo)},
             "credits_total": user.credits}
 
 

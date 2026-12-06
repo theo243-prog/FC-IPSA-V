@@ -54,6 +54,7 @@ def summarize(path: str, payload) -> str:
         if name == "reset-missions": return "Missions et série remises à zéro pour %s" % who
         if name == "create-unique-card": return "Carte unique %s (%s, %s)%s" % (_s(p, "name"), _s(p, "tier"), _s(p, "poste", "X"), " offerte à " + _s(p, "grant_to_pseudo") if _s(p, "grant_to_pseudo") else "")
         if name == "divisions-rollover-fix": return "Divisions %s : récompenses versées par erreur %s" % (_s(p, "season") or "du mois", "listées (aperçu)" if p.get("dry_run", True) else "reprises")
+        if name == "loup-settings": return "Loup : réglage des pleines lunes (%s)" % ", ".join("%s=%s" % (k, v) for k, v in (p or {}).items())
         if name == "advent-open": return "Calendrier de l'avent : case %s ouverte pour %s" % (_s(p, "day"), who)
         if name == "advent-settings": return "Calendrier de l'avent : début le %s" % _s(p, "start")
         if name == "all-cards": return "Toutes les cartes pour %s : %s" % (who, "oui" if p.get("enabled", True) else "non")

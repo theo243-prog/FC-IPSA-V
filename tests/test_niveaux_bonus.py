@@ -9,6 +9,8 @@ from app.main import app
 from app.database import SessionLocal
 from app import card_levels as CL, duel_engine as DE, game_logic as GL
 from app.models import User, Card, Player, OwnedCard, Tier
+from app import loup as LOUP
+LOUP.MOON_OVERRIDE, LOUP.HOWL_ENABLED = False, False      # (ni pleine lune ni hurlement : le barème seul)
 c = TestClient(app); FAILS = []
 def ok(cond, msg):
     print(("  OK   " if cond else "  ÉCHEC ") + msg)

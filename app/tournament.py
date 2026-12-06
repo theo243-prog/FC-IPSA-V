@@ -330,6 +330,13 @@ def _resolve(db, t, m, now):
             m.pens1, m.pens2 = res["pens"]; m.winner_id = m.p1_id if m.pens1 > m.pens2 else m.p2_id
         else:
             m.winner_id = m.p1_id if m.score1 > m.score2 else m.p2_id
+        from . import loup                                      # le Loup rapporte aussi ses crédits au tournoi (plafond du jour commun)
+        for u, prep, side in ((u1, prep1, "challenger"), (u2, prep2, "defender")):
+            if prep[3] is not None and u is not None:
+                howls = {}
+                res["lineups"][side]["mascot"]["credits_won"] = loup.pay(db, u, prep[3], "tournoi", howls)
+                if howls.get(u.pseudo):
+                    res["lineups"][side]["mascot"]["howl"] = howls[u.pseudo]
         m.events_json, m.lineups_json = json.dumps(res["events"], ensure_ascii=False), json.dumps(res["lineups"], ensure_ascii=False)
         weekly.record_usage(db, "tournoi", m.p1_id, res["lineups"]["challenger"]["players"])     # « cartes les plus utilisées » (pas pour un forfait)
         weekly.record_usage(db, "tournoi", m.p2_id, res["lineups"]["defender"]["players"])

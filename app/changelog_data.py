@@ -8,6 +8,8 @@ Ces textes sont publics : rien d'interne ni de réservé à l'administration.
 """
 
 ENTRIES = [
+    {"id": "2026-12-loup-buzz", "date": "2026-12-06", "category": "règles", "title": "🐺 Le Loup se réveille",
+     "text": "Les nuits de pleine lune, ton Loup rapporte trois fois plus de crédits. Après un match, il peut maintenant hurler et te donner 50 crédits ou un pack match. Il rapporte aussi au tournoi et au défi du club. Deux nouveaux succès : Meute et Hurleur."},
     {"id": "2026-12-marche-deja-possedee", "date": "2026-12-05", "category": "autre", "title": "✅ Le marché te dit si tu as déjà la carte",
      "text": "À côté de chaque annonce et enchère, « ✅ Tu l'as » ou « 🆕 Il te manque ». Plus besoin de retourner voir ta collection pour savoir si une carte la complète."},
     {"id": "2026-12-niveaux-moins-chers", "date": "2026-12-04", "category": "économie", "title": "💰 Niveaux moins chers",
