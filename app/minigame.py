@@ -1,8 +1,10 @@
 """
 Mini-jeu du jour : il remplace un des trois défis quotidiens (voir missions.py : « Joue au mini-jeu du jour »).
-Un jeu par jour et par joueur, qui alterne : jours pairs = TIRS AU BUT, jours impairs = QUIZ FOOT. Il rapporte des points de Pass (10 par bonne réponse ou but, 50 au maximum) ;
+Un jeu par jour et par joueur, qui alterne : jours pairs = TIRS AU BUT, jours impairs = QUIZ FOOT ; depuis WHOIS_FROM, trois jeux
+tournent (QUI EST-CE ?, quiz, tirs au but). Il rapporte des points de Pass (10 par bonne réponse ou but, 50 au maximum) ;
 la mission du jour se récupère ensuite comme les autres (crédits). Tout se joue côté serveur (la bonne réponse n'est jamais envoyée avant qu'on ait répondu).
 """
+import base64
 import json
 import random
 from datetime import date
@@ -16,7 +18,8 @@ from .database import Base, get_db
 from .models import User
 from .security import get_current_user
 from .common import require_admin
-from . import game_logic, missions, battlepass, quiz_bank
+from .models import Player
+from . import game_logic, missions, battlepass, quiz_bank, credit_log
 
 router = APIRouter()
 ROUNDS, POINTS_EACH = 5, 10
@@ -95,12 +98,55 @@ class MinigameRun(Base):
     finished = Column(Integer, nullable=False, default=0)
 
 
+# --- Qui est-ce ? (branche mini-jeux-credits, 06/12/2026, demandé par Théo) ---
+# 5 photos de vrais joueurs du club, les mêmes pour tous ce jour-là ; la photo est pixelisée (très au 1er essai, moins ensuite) ;
+# 3 essais par photo. Trouvée : 10 points de Pass (comme les autres jeux) et des crédits selon l'essai : WHOIS_CREDITS (1er, 2e, 3e).
+WHOIS_FROM = "2026-12-07"            # à partir de ce jour, les 3 jeux tournent : Qui est-ce ?, quiz, tirs au but (avant : quiz / tirs au but un jour sur deux, inchangé)
+WHOIS_TRIES = 3
+WHOIS_CREDITS = (6, 4, 2)           # crédits pour une photo trouvée au 1er, 2e ou 3e essai (30 au plus par jour)
+WHOIS_MIN_PEOPLE = 8                # moins de joueurs avec une photo : le jeu du jour redevient le quiz
+
+
 def _today() -> str:
     return game_logic.today_paris().isoformat()
 
 
 def kind_for(day: str) -> str:
-    return "penalty" if date.fromisoformat(day).toordinal() % 2 == 0 else "quiz"
+    """Le jeu prévu ce jour-là. Avant WHOIS_FROM : tirs au but les jours pairs, quiz les impairs (ne jamais changer un jour passé).
+    Ensuite : Qui est-ce ?, quiz, tirs au but, à tour de rôle."""
+    if day < WHOIS_FROM:
+        return "penalty" if date.fromisoformat(day).toordinal() % 2 == 0 else "quiz"
+    return ("whois", "quiz", "penalty")[(date.fromisoformat(day) - date.fromisoformat(WHOIS_FROM)).days % 3]
+
+
+def whois_people(db: Session) -> list:
+    """Les vrais joueurs (card_kind « joueur ») qui ont une photo, triés par nom (tirage stable)."""
+    out = [p for p in db.query(Player).all() if game_logic.card_kind(p) == "joueur" and (p.photo_url or "").strip()]
+    return sorted(out, key=lambda p: (p.name.lower(), p.id))
+
+
+def whois_names(db: Session) -> list:
+    """La liste des noms proposés pour répondre : tous les vrais joueurs (avec ou sans photo), dans l'ordre alphabétique."""
+    return sorted({p.name for p in db.query(Player).all() if game_logic.card_kind(p) == "joueur"}, key=str.lower)
+
+
+def whois_pick(db: Session, day: str) -> list:
+    """Les 5 joueurs du jour (identifiants), les mêmes pour tout le monde. Vide s'il n'y a pas assez de joueurs avec une photo."""
+    people = whois_people(db)
+    if len(people) < max(WHOIS_MIN_PEOPLE, ROUNDS):
+        return []
+    return [p.id for p in random.Random("whois-" + day).sample(people, ROUNDS)]
+
+
+def day_kind(db: Session, day: str) -> str:
+    """Le jeu du jour pour CE serveur : Qui est-ce ? redevient le quiz s'il n'y a pas assez de photos."""
+    k = kind_for(day)
+    return "quiz" if k == "whois" and not whois_pick(db, day) else k
+
+
+def _hide(path: str) -> str:
+    """Le chemin de la photo n'est pas écrit en clair dans la réponse (le nom du fichier est souvent le prénom)."""
+    return base64.b64encode(path[::-1].encode("utf-8")).decode("ascii")
 
 
 def questions_for(day: str) -> list:
@@ -118,18 +164,59 @@ def questions_for(day: str) -> list:
     return out
 
 
+def _new_state(db: Session, kind: str, day: str) -> dict:
+    st = {"answers": [], "shots": []}
+    if kind == "whois":
+        st["people"] = whois_pick(db, day); st["rounds"] = [{"tries": [], "found": False, "credits": 0} for _ in st["people"]]
+    return st
+
+
 def _run(db: Session, user: User, create: bool = False):
     day = _today(); run = db.get(MinigameRun, (user.id, day))
     if run is None and create:
-        run = MinigameRun(user_id=user.id, day=day, kind=kind_for(day), state=json.dumps({"answers": [], "shots": []})); db.add(run); db.flush()
+        kind = day_kind(db, day)
+        run = MinigameRun(user_id=user.id, day=day, kind=kind, state=json.dumps(_new_state(db, kind, day))); db.add(run); db.flush()
     return day, run
 
 
-def _view(day: str, run) -> dict:
-    kind = run.kind if run else kind_for(day); st = json.loads(run.state) if run else {"answers": [], "shots": []}
-    out = {"day": day, "kind": kind, "title": "Quiz foot" if kind == "quiz" else "Tirs au but", "rounds": ROUNDS, "started": run is not None, "finished": bool(run and run.finished),
+TITLES = {"quiz": "Quiz foot", "penalty": "Tirs au but", "whois": "Qui est-ce ?"}
+
+
+def _whois_current(st: dict):
+    """Indice de la photo en cours (ni trouvée, ni à court d'essais), ou None si les 5 sont jouées."""
+    for i, r in enumerate(st.get("rounds") or []):
+        if not r["found"] and len(r["tries"]) < WHOIS_TRIES:
+            return i
+    return None
+
+
+def _whois_view(db: Session, st: dict, out: dict) -> None:
+    people = {p.id: p for p in db.query(Player).filter(Player.id.in_(st.get("people") or [])).all()} if db is not None else {}
+    done = []
+    cur = _whois_current(st)
+    for i, r in enumerate(st.get("rounds") or []):
+        if i == cur:
+            break
+        p = people.get(st["people"][i])
+        done.append({"name": p.name if p else "?", "photo_url": p.photo_url if p else None, "found": r["found"], "tries": r["tries"], "credits": r.get("credits", 0)})
+    out["photos"] = done; out["tries_max"] = WHOIS_TRIES; out["credits_by_try"] = list(WHOIS_CREDITS)
+    out["credits_won"] = sum(r.get("credits", 0) for r in st.get("rounds") or [])
+    if cur is not None and not out["finished"]:
+        p = people.get(st["people"][cur]); r = st["rounds"][cur]
+        out["photo"] = {"index": cur, "tries": r["tries"], "tries_left": WHOIS_TRIES - len(r["tries"]), "level": len(r["tries"]),
+                        "img": _hide(p.photo_url or "") if p else "", "credits_now": WHOIS_CREDITS[min(len(r["tries"]), WHOIS_TRIES - 1)]}
+        out["names"] = whois_names(db)
+
+
+def _view(day: str, run, db: Session = None) -> dict:
+    kind = run.kind if run else (day_kind(db, day) if db is not None else kind_for(day)); st = json.loads(run.state) if run else {"answers": [], "shots": []}
+    out = {"day": day, "kind": kind, "title": TITLES.get(kind, "Mini-jeu"), "rounds": ROUNDS, "started": run is not None, "finished": bool(run and run.finished),
            "score": run.score if run else 0, "pass_points": min(ROUNDS * POINTS_EACH, (run.score if run else 0) * POINTS_EACH) if run and run.finished else 0, "points_each": POINTS_EACH}
-    if kind == "quiz":
+    if kind == "whois":
+        if run is None:
+            st = _new_state(db, kind, day) if db is not None else st
+        _whois_view(db, st, out); out["max_credits"] = WHOIS_CREDITS[0] * ROUNDS
+    elif kind == "quiz":
         qs = questions_for(day); n = len(st["answers"]); out["answers"] = [{"correct": a["correct"], "choice": a["choice"], "answer": qs[i]["answer"], "why": qs[i]["why"]} for i, a in enumerate(st["answers"])]
         if not out["finished"] and n < ROUNDS:
             out["question"] = {"index": n, "text": qs[n]["q"], "choices": qs[n]["choices"], "difficulty": qs[n]["difficulty"]}
@@ -150,7 +237,7 @@ def _finish(db: Session, user: User, run) -> None:
 @router.get("/minigame")
 def get_minigame(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     day, run = _run(db, user)
-    return _view(day, run)
+    return _view(day, run, db)
 
 
 class AnswerRequest(BaseModel):
@@ -165,7 +252,7 @@ class ShootRequest(BaseModel):
 def answer(payload: AnswerRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     day, run = _run(db, user, create=True)
     if run.kind != "quiz":
-        raise HTTPException(status_code=400, detail="Le mini-jeu du jour est une séance de tirs au but")
+        raise HTTPException(status_code=400, detail="Le mini-jeu du jour n'est pas le quiz")
     if run.finished:
         raise HTTPException(status_code=400, detail="Tu as déjà terminé le mini-jeu du jour : reviens demain !")
     st = json.loads(run.state); qs = questions_for(day); i = len(st["answers"]); good = payload.choice == qs[i]["answer"]
@@ -174,14 +261,14 @@ def answer(payload: AnswerRequest, user: User = Depends(get_current_user), db: S
         _finish(db, user, run)
     else:
         db.commit()
-    return {"correct": good, "answer": qs[i]["answer"], "why": qs[i]["why"], **_view(day, run)}
+    return {"correct": good, "answer": qs[i]["answer"], "why": qs[i]["why"], **_view(day, run, db)}
 
 
 @router.post("/minigame/shoot")
 def shoot(payload: ShootRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     day, run = _run(db, user, create=True)
     if run.kind != "penalty":
-        raise HTTPException(status_code=400, detail="Le mini-jeu du jour est un quiz")
+        raise HTTPException(status_code=400, detail="Le mini-jeu du jour n'est pas la séance de tirs au but")
     if run.finished:
         raise HTTPException(status_code=400, detail="Tu as déjà terminé le mini-jeu du jour : reviens demain !")
     st = json.loads(run.state); prev = st["shots"][-1]["zone"] if st["shots"] else None
@@ -194,12 +281,46 @@ def shoot(payload: ShootRequest, user: User = Depends(get_current_user), db: Ses
         _finish(db, user, run)
     else:
         db.commit()
-    return {"goal": goal, "missed": missed, "finger": finger, "keeper": keeper, "zone_name": ZONES[payload.zone], "keeper_name": ZONES[keeper], **_view(day, run)}
+    return {"goal": goal, "missed": missed, "finger": finger, "keeper": keeper, "zone_name": ZONES[payload.zone], "keeper_name": ZONES[keeper], **_view(day, run, db)}
+
+
+class GuessRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+
+
+@router.post("/minigame/guess")
+def guess(payload: GuessRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Qui est-ce ? : un essai sur la photo en cours. Un nom qui n'est pas dans la liste ne coûte pas d'essai (400)."""
+    day, run = _run(db, user, create=True)
+    if run.kind != "whois":
+        raise HTTPException(status_code=400, detail="Le mini-jeu du jour n'est pas « Qui est-ce ? »")
+    if run.finished:
+        raise HTTPException(status_code=400, detail="Tu as déjà terminé le mini-jeu du jour : reviens demain !")
+    st = json.loads(run.state); i = _whois_current(st)
+    names = {n.lower(): n for n in whois_names(db)}; name = names.get(payload.name.strip().lower())
+    if name is None:
+        raise HTTPException(status_code=400, detail="Choisis un nom dans la liste des joueurs")
+    r = st["rounds"][i]
+    if name in r["tries"]:
+        raise HTTPException(status_code=400, detail="Tu as déjà essayé ce nom pour cette photo")
+    p = db.get(Player, st["people"][i]); good = p is not None and p.name.lower() == name.lower()
+    credits = 0
+    if good:
+        credits = WHOIS_CREDITS[min(len(r["tries"]), WHOIS_TRIES - 1)]; r["found"] = True; r["credits"] = credits; run.score += 1
+        credit_log.add(user, credits, "Qui est-ce ?", "%s trouvé au %s essai" % (p.name, "1er" if not r["tries"] else "%de" % (len(r["tries"]) + 1)))
+    r["tries"].append(name); run.state = json.dumps(st)
+    over = good or len(r["tries"]) >= WHOIS_TRIES
+    if _whois_current(st) is None:
+        _finish(db, user, run)
+    else:
+        db.commit()
+    return {"correct": good, "round_over": over, "answer": (p.name if p else "?") if over else None, "photo_url": (p.photo_url if p else None) if over else None,
+            "credits": credits, **_view(day, run, db)}
 
 
 class SetGameRequest(BaseModel):
     pseudo: str
-    kind: str = Field(pattern="^(penalty|quiz)$")
+    kind: str = Field(pattern="^(penalty|quiz|whois)$")
 
 
 @router.post("/admin/minigame-set", dependencies=[Depends(require_admin)])
@@ -208,9 +329,22 @@ def admin_set_game(payload: SetGameRequest, db: Session = Depends(get_db)):
     user = db.query(User).filter_by(pseudo=payload.pseudo).first()
     if user is None:
         raise HTTPException(status_code=404, detail="Utilisateur introuvable")
-    day = _today(); db.query(MinigameRun).filter_by(user_id=user.id, day=day).delete()
-    db.add(MinigameRun(user_id=user.id, day=day, kind=payload.kind, state=json.dumps({"answers": [], "shots": []}))); db.commit()
+    day = _today()
+    if payload.kind == "whois" and not whois_pick(db, day):
+        raise HTTPException(status_code=400, detail="Pas assez de vrais joueurs avec une photo (%d au moins) pour « Qui est-ce ? »" % WHOIS_MIN_PEOPLE)
+    db.query(MinigameRun).filter_by(user_id=user.id, day=day).delete()
+    db.add(MinigameRun(user_id=user.id, day=day, kind=payload.kind, state=json.dumps(_new_state(db, payload.kind, day)))); db.commit()
     return {"status": "ok", "pseudo": user.pseudo, "kind": payload.kind, "day": day}
+
+
+@router.get("/admin/whois", dependencies=[Depends(require_admin)])
+def admin_whois(db: Session = Depends(get_db)):
+    """Qui est-ce ? : les joueurs qui peuvent sortir (vrais joueurs avec une photo), le jeu des prochains jours et les 5 photos du jour."""
+    day = _today(); people = whois_people(db); by_id = {p.id: p for p in people}
+    nxt = [{"day": d, "kind": day_kind(db, d)} for d in ((date.fromisoformat(day).toordinal() + k) for k in range(6)) for d in [date.fromordinal(d).isoformat()]]
+    return {"day": day, "kind": day_kind(db, day), "eligible": len(people), "min_people": WHOIS_MIN_PEOPLE,
+            "people": [{"name": p.name, "photo_url": p.photo_url} for p in people],
+            "today": [by_id[i].name for i in whois_pick(db, day) if i in by_id], "next_days": nxt}
 
 
 def on_user_deleted(db: Session, user_id: str) -> None:

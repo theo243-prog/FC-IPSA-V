@@ -8,6 +8,12 @@ Ces textes sont publics : rien d'interne ni de réservé à l'administration.
 """
 
 ENTRIES = [
+    {"id": "2026-12-tickets-gratter", "date": "2026-12-06", "category": "économie", "title": "🎟️ Tickets à gratter",
+     "text": "Après chaque match 1v1, tu reçois un ticket à gratter (5 par jour). Trois symboles identiques, et tu gagnes jusqu'à 100 crédits !"},
+    {"id": "2026-12-piece-cachee", "date": "2026-12-06", "category": "économie", "title": "🪙 La pièce cachée",
+     "text": "Chaque jour à 8 h, une pièce d'or se cache quelque part sur le site. Le premier qui la trouve la gagne, et plus il est tard, plus elle vaut : de 10 à 100 crédits !"},
+    {"id": "2026-12-qui-est-ce", "date": "2026-12-06", "category": "modes", "title": "🕵️ Qui est-ce ?",
+     "text": "Un nouveau mini-jeu du jour : reconnais 5 joueurs du club sur une photo pixelisée. 3 essais par photo, et jusqu'à 6 crédits par joueur trouvé, en plus des points de Pass."},
     {"id": "2026-12-loup-buzz", "date": "2026-12-06", "category": "règles", "title": "🐺 Le Loup se réveille",
      "text": "Les nuits de pleine lune, ton Loup rapporte trois fois plus de crédits. Après un match, il peut maintenant hurler et te donner 50 crédits ou un pack match. Il rapporte aussi au tournoi et au défi du club. Deux nouveaux succès : Meute et Hurleur."},
     {"id": "2026-12-marche-deja-possedee", "date": "2026-12-05", "category": "autre", "title": "✅ Le marché te dit si tu as déjà la carte",

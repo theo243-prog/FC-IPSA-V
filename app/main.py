@@ -19,7 +19,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
 from .database import Base, engine, get_db, SessionLocal
-from . import game_logic, duel_engine, schemas, schemas_social, weekly, push, schema_upgrades, missions, profiles, challenges, offers, seasons, version, admin_page, welcome, sessions, collection_tools, admin_tools, avatars, cosmetics, chat, swaps, prono, tournament, battlepass, backup, events, auctions, referral, minigame, club, first_steps, shop_cosmetics, motm, card_levels, fatigue, inbox, changelog, ownership, numbered, club_auctions, tactic_trends, player_packs, shop_sounds, draft, duel_stats, features, pantheon, communaute, secret_achievements, dupe_upgrade, fatigue_gel, poppers, advent, all_cards as every_card, rename_player, edition_packs, draft_week, collection_bonus, presence, credit_log, divisions, photo_renames, admin_attempts, match_lineups, art_cards, loup
+from . import game_logic, duel_engine, schemas, schemas_social, weekly, push, schema_upgrades, missions, profiles, challenges, offers, seasons, version, admin_page, welcome, sessions, collection_tools, admin_tools, avatars, cosmetics, chat, swaps, prono, tournament, battlepass, backup, events, auctions, referral, minigame, club, first_steps, shop_cosmetics, motm, card_levels, fatigue, inbox, changelog, ownership, numbered, club_auctions, tactic_trends, player_packs, shop_sounds, draft, duel_stats, features, pantheon, communaute, secret_achievements, dupe_upgrade, fatigue_gel, poppers, advent, all_cards as every_card, rename_player, edition_packs, draft_week, collection_bonus, presence, credit_log, divisions, photo_renames, admin_attempts, match_lineups, art_cards, loup, hidden_coin, scratch
 from sqlalchemy import or_, func
 from .models import (User, Card, Player, OwnedCard, PackState, Listing, Tier, Match, MatchGoal, MatchAssist,
                      Team, TeamSlot, Duel, MatchProposal, UpcomingMatch, MatchMoment, JobRun, PushSubscription, NotifPref, NotifState, PushOutbox, AppSetting, CardUsage)
@@ -49,6 +49,8 @@ app.include_router(events.router)              # événements éphémères (prom
 app.include_router(auctions.router)            # enchères au marché
 app.include_router(referral.router)            # parrainage
 app.include_router(minigame.router)            # mini-jeu du jour
+app.include_router(hidden_coin.router)         # la pièce cachée du jour
+app.include_router(scratch.router)             # tickets à gratter après les matchs 1v1
 app.include_router(backup.router)              # sauvegarde de la base : instantanés, export
 app.include_router(battlepass.router)           # pass de saison
 app.include_router(tournament.router)          # tournoi 1v1 mensuel
@@ -200,6 +202,21 @@ def _safe_loup(db):
         return None
 
 
+def _safe_coin(db):
+    try:
+        return hidden_coin.state(db)
+    except Exception:
+        db.rollback()
+        return None
+
+
+def _safe_tickets(db, user):
+    try:
+        return scratch.state(db, user)
+    except Exception:
+        return None
+
+
 def _safe_advent(db, user):
     try:
         return advent.state(db, user)
@@ -249,6 +266,8 @@ def me(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
             "poppers": poppers.state(db, user),                    # poppers : en réserve, achat du jour possible (forme à 100 %)
             "advent": _safe_advent(db, user),                      # calendrier de l'avent : cases, case du jour, rattrapage
             "loup": _safe_loup(db),                                # nuits de pleine lune du Loup (aujourd'hui, demain, la prochaine)
+            "coin": _safe_coin(db),                                # pièce cachée du jour (empreinte de la cachette, valeur, trouvée par…)
+            "tickets": _safe_tickets(db, user),                    # tickets à gratter pas encore grattés
             "draft_access": draft.has_access(db, user),           # mode draft (ouvert aux comptes choisis dans l'administration)
             "draft_week": draft_week.status(db),                  # semaine draft du mois (annonce, ouverte, terminée) : bandeau de l'onglet 1v1
             "features": features.flags_for(db, user),             # fonctions en essai : {nom: accès} (draft, pantheon…)
@@ -280,6 +299,8 @@ def me(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
             "poppers": poppers.state(db, user),                    # poppers : en réserve, achat du jour possible (forme à 100 %)
             "advent": _safe_advent(db, user),                      # calendrier de l'avent : cases, case du jour, rattrapage
             "loup": _safe_loup(db),                                # nuits de pleine lune du Loup (aujourd'hui, demain, la prochaine)
+            "coin": _safe_coin(db),                                # pièce cachée du jour (empreinte de la cachette, valeur, trouvée par…)
+            "tickets": _safe_tickets(db, user),                    # tickets à gratter pas encore grattés
             "draft_access": draft.has_access(db, user),           # mode draft (ouvert aux comptes choisis dans l'administration)
             "draft_week": draft_week.status(db),                  # semaine draft du mois (annonce, ouverte, terminée) : bandeau de l'onglet 1v1
             "features": features.flags_for(db, user),             # fonctions en essai : {nom: accès} (draft, pantheon…)
@@ -1072,6 +1093,8 @@ def admin_delete_user(payload: schemas.AdminDeleteUserRequest, db: Session = Dep
     auctions.on_user_deleted(db, user.id)                                                 # ses enchères (et ses mises en tête)
     club_auctions.on_user_deleted(db, user.id)                                            # ses gains aux enchères du club (le pseudo reste dans l'historique)
     referral.on_user_deleted(db, user.id)                                                 # son code et ses parrainages
+    hidden_coin.on_user_deleted(db, user.id)                                              # la pièce cachée qu'il a trouvée reste prise
+    scratch.on_user_deleted(db, user.id)                                                  # ses tickets à gratter
     minigame.on_user_deleted(db, user.id)                                                 # son mini-jeu du jour                                               # sa progression dans le Pass
     club.on_user_deleted(db, user.id)                                                     # ses matchs contre le club
     first_steps.on_user_deleted(db, user.id)                                              # sa récompense des Premiers pas
