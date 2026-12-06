@@ -808,6 +808,14 @@ def play_proposal(db: Session, challenger: User, proposal_id: str, formation, ta
                 push.enqueue(db, player.id, "duels", "Pack ultra 🎁", "%de match 1v1 de la journée : un pack ultra t'attend !" % n, url="/#pack", tag="ultra-%d" % n)
             except Exception:
                 pass
+    tickets_to = []                                              # ticket à gratter après le match (5 par jour au plus, module scratch)
+    for player in (challenger, creator):
+        try:
+            from . import scratch
+            if scratch.grant(db, player, "1v1"):
+                tickets_to.append(player.pseudo)
+        except Exception:
+            pass
     referee = {"challenger": referee_bid, "defender": bid_d, "winner": ref_winner, "bonus_pct": round(REFEREE_BONUS * 100) if ref_winner else 0}
     lineups = {"challenger": _lineup_snapshot(side_c, fan_c, equip_c, mascot_c, ref_c, forms_c, loup[challenger.pseudo], howl=howls.get(challenger.pseudo)),
                "defender": {**_lineup_snapshot(side_d, fan_d, equip_d, mascot_d, ref_d, forms_d, loup[creator.pseudo], howl=howls.get(creator.pseudo)), "home_bonus_pct": round(HOME_BONUS * 100, 2)},
@@ -858,6 +866,7 @@ def play_proposal(db: Session, challenger: User, proposal_id: str, formation, ta
         "gel_to": gel_to,                                              # joueurs dont les cartes n'ont pas perdu de forme (gel de fatigue)
         "ultra_every": ULTRA_EVERY_MATCHES,
         "loup_credits": {k: v for k, v in loup.items() if v},               # crédits rapportés par le Loup à ce match : {pseudo: crédits}
+        "tickets_to": tickets_to,                                      # ticket à gratter reçu (5 par jour au plus)
         "loup_howls": howls,                                           # le Loup a hurlé : {pseudo: {kind, credits, label, full_moon}}
         "tactics": {"challenger": tactic, "defender": proposal.tactic,
                     "advantage": {"a": "challenger", "b": "defender"}.get(winner_tactic)},

@@ -1094,6 +1094,30 @@
   .draft-week-banner.open{background:linear-gradient(90deg,rgba(155,92,255,.28),rgba(255,47,209,.18));box-shadow:0 0 0 1px #9b5cff,0 0 14px rgba(155,92,255,.35);}
   .draft-week-box{margin:0 0 12px;padding:10px 12px;border-radius:12px;font-size:13.5px;line-height:1.55;background:rgba(155,92,255,.10);}
   .draft-week-box.open{background:linear-gradient(90deg,rgba(155,92,255,.25),rgba(255,47,209,.14));}
+  /* Qui est-ce ? (mini-jeu) */
+  .wh-stage{display:flex;justify-content:center;margin:8px 0;} .wh-stage canvas{width:240px;height:240px;max-width:72vw;max-height:72vw;border-radius:16px;background:radial-gradient(circle at 50% 35%,#2f5d8a,#14263b);box-shadow:0 4px 18px rgba(0,0,0,.25);image-rendering:pixelated;}
+  .wh-form{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:8px 0;} .wh-form select{flex:1 1 180px;max-width:280px;padding:10px;border-radius:10px;font-size:15px;}
+  .wh-reveal{display:flex;justify-content:center;margin:8px 0;} .wh-reveal img{width:200px;height:200px;object-fit:contain;border-radius:16px;background:radial-gradient(circle at 50% 35%,#2f5d8a,#14263b);}
+  /* La pièce cachée */
+  .hidden-coin{position:absolute;z-index:6;width:17px;height:17px;padding:0;border-radius:50%;border:1px solid #9a7310;cursor:pointer;background:radial-gradient(circle at 35% 30%,#fff6c2 0,#f2c94c 38%,#c9971b 70%,#8a6410 100%);box-shadow:0 1px 2px rgba(0,0,0,.35);opacity:.9;animation:coinGlint 7s ease-in-out infinite;}
+  .hidden-coin:hover{transform:scale(1.25);opacity:1;}
+  @keyframes coinGlint{0%,92%,100%{filter:none;}95%{filter:brightness(1.6) drop-shadow(0 0 4px #ffe58a);}}
+  .coin-line{margin:10px 0;padding:9px 12px;border-radius:12px;font-size:13px;background:linear-gradient(90deg,rgba(242,201,76,.18),rgba(242,201,76,.06));border:1px solid rgba(201,151,27,.35);} .coin-line[hidden]{display:none;}
+  .coin-pop{position:fixed;left:50%;top:42%;z-index:9999;font-size:72px;transform:translate(-50%,-50%);pointer-events:none;animation:coinPop 1.6s ease-out forwards;}
+  @keyframes coinPop{0%{transform:translate(-50%,-50%) scale(.3) rotateY(0);opacity:0;}25%{opacity:1;transform:translate(-50%,-50%) scale(1.2) rotateY(360deg);}100%{transform:translate(-50%,-140%) scale(1) rotateY(720deg);opacity:0;}}
+  /* Tickets à gratter */
+  .ticket-line{background:rgba(242,201,76,.14);} .ticket-line.on{background:linear-gradient(90deg,rgba(242,201,76,.35),rgba(242,201,76,.12));box-shadow:0 0 0 1px rgba(201,151,27,.6);}
+  .tk-card{max-width:340px;margin:0 auto;padding:12px;border-radius:16px;background:linear-gradient(135deg,#1f3b5c,#2c5d8f);color:#fff;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.25);}
+  .tk-head{font-weight:800;font-size:14px;margin-bottom:8px;} .tk-head small{display:block;font-weight:500;opacity:.8;font-size:12px;}
+  .tk-wrap{position:relative;border-radius:12px;overflow:hidden;background:#fff8e0;}
+  .tk-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:10px;} .tk-cell{height:74px;display:flex;align-items:center;justify-content:center;font-size:38px;border-radius:10px;background:#fff;box-shadow:inset 0 0 0 1px #e8d9a6;}
+  .tk-cell.win{background:#ffe58a;box-shadow:inset 0 0 0 2px #c9971b;animation:tkWin .7s ease-in-out 3;}
+  @keyframes tkWin{50%{transform:scale(1.12);}}
+  .tk-cover{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair;transition:opacity .5s;}
+  .tk-prizes{font-size:12.5px;margin-top:8px;opacity:.9;} .tk-msg{min-height:22px;margin:8px 0 4px;font-weight:700;} .tk-msg.win{color:#ffe58a;font-size:18px;}
+  .tk-all{background:rgba(255,255,255,.92);color:#1f3b5c;border:0;}
+  .tk-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:6px;}
+  @media (prefers-reduced-motion: reduce){.hidden-coin,.tk-cell.win,.coin-pop{animation:none !important;}}
   .gel-line.on{background:linear-gradient(90deg,rgba(80,200,255,.25),rgba(160,230,255,.15));box-shadow:0 0 0 1px rgba(80,200,255,.55);}
   @keyframes ubPop{0%{transform:scale(1);}40%{transform:scale(1.04);}100%{transform:scale(1);}}
   @media (prefers-reduced-motion: reduce){.ultra-bar .ub-fill,.ultra-bar .ub-flames span,.ultra-bar.ub-pop{animation:none !important;}}
@@ -1478,6 +1502,7 @@
       <div class="bonus-packs" id="bonusPacksEl"></div>
       <div class="pass-card" id="passCard" hidden></div>
       <div class="mini-card" id="miniCard" hidden></div>
+      <div class="coin-line" id="coinLine" hidden></div>
       <div class="missions-box advent-box" id="adventBox" hidden></div>
       <div class="missions-box first-steps" id="firstStepsBox" hidden></div>
       <div class="missions-box" id="missionsBox" hidden></div>
@@ -1646,6 +1671,7 @@
       <div class="moon-bar" id="moonBar" hidden></div>
       <div class="ultra-bar" id="ultraBar" hidden></div>
       <div class="gel-line" id="gelLine" hidden></div>
+      <div class="gel-line ticket-line" id="ticketLine" hidden></div>
       <div class="draft-week-banner" id="draftWeekBanner" hidden></div>
       <div class="duel-grid">
         <div class="panel-box duel-proposals cell">
@@ -2976,7 +3002,7 @@
   })();
 
   // ---------- Numéro de version : « Site » (cette page) et « Serveur » doivent afficher le MÊME numéro ----------
-  const SITE_VERSION = '2026.12.06.1';
+  const SITE_VERSION = '2026.12.06.2';
   (async function showVersions(){
     const el = document.getElementById('siteVersionText'); if (!el) return;
     let srv = null; try { srv = (await (await fetch(API_BASE + '/version')).json()).version; } catch(e) { srv = null; }
@@ -3914,6 +3940,8 @@
       try { renderMoonBar(); } catch(e) { /* idem */ }                                          // pleine lune du Loup
       try { renderDivisionBar(); } catch(e) { /* idem */ }                                     // division de saison 1v1
       try { renderGelLine(); } catch(e) { /* idem */ }
+      try { renderTicketLine(); } catch(e) { /* idem */ }                                     // tickets à gratter (onglet 1v1)
+      try { renderCoinLine(); placeCoin(); } catch(e) { /* idem */ }                            // la pièce cachée du jour
       try { renderAdvent(); } catch(e) { /* idem */ }
       try { renderDraftWeekBanner(); } catch(e) { /* idem */ }
       try { renderOnline(meInfo.online); } catch(e) { /* idem */ }                                          // gel de fatigue (ligne sous la barre)
@@ -4900,7 +4928,7 @@
   async function loadMiniCard(){
     let s; try { s = await api('/minigame'); } catch(e) { return; }
     miniState = s; const box = byId('miniCard'); if (!box) return; box.hidden = false;
-    box.innerHTML = '<div class="mc-title">🎮 Mini-jeu du jour : <b>' + escapeHtml(s.title) + '</b></div><div class="mc-sub">' + (s.finished ? 'Terminé : ' + s.score + ' / ' + s.rounds + ' · +' + s.pass_points + ' points de Pass. Reviens demain !' : s.started ? 'Partie en cours : continue !' : 'Un des 3 défis du jour : jusqu\'à ' + (s.rounds * s.points_each) + ' points de Pass.') + '</div><button class="btn-small" type="button" id="miniPlay">' + (s.finished ? 'Revoir' : s.started ? 'Continuer' : '🎮 Jouer') + '</button>';
+    box.innerHTML = '<div class="mc-title">🎮 Mini-jeu du jour : <b>' + escapeHtml(s.title) + '</b></div><div class="mc-sub">' + (s.finished ? 'Terminé : ' + s.score + ' / ' + s.rounds + ' · +' + s.pass_points + ' points de Pass' + (s.kind === 'whois' ? ' · +' + (s.credits_won || 0) + ' crédits' : '') + '. Reviens demain !' : s.started ? 'Partie en cours : continue !' : 'Un des 3 défis du jour : jusqu\'à ' + (s.rounds * s.points_each) + ' points de Pass' + (s.kind === 'whois' ? ' et ' + (s.max_credits || 30) + ' crédits' : '') + '.') + '</div><button class="btn-small" type="button" id="miniPlay">' + (s.finished ? 'Revoir' : s.started ? 'Continuer' : '🎮 Jouer') + '</button>';
     byId('miniPlay').addEventListener('click', openMinigame);
   }
   async function openMinigame(){
@@ -4908,7 +4936,7 @@
     renderMinigame(); byId('userCollectionModal').style.display = 'flex';
   }
   function mgEnd(s){
-    return '<div class="mg-end"><div class="mg-score">' + s.score + ' / ' + s.rounds + '</div><p>' + (s.score === s.rounds ? '🏆 Parfait !' : s.score >= 3 ? '👏 Bien joué !' : '💪 Retente ta chance demain !') + '</p><p><b>+' + s.pass_points + ' points de Pass</b></p><p class="muted">Ta mission « Joue au mini-jeu du jour » est faite : récupère-la dans l\'onglet Packs. Prochain jeu demain.</p></div>';
+    return '<div class="mg-end"><div class="mg-score">' + s.score + ' / ' + s.rounds + '</div><p>' + (s.score === s.rounds ? '🏆 Parfait !' : s.score >= 3 ? '👏 Bien joué !' : '💪 Retente ta chance demain !') + '</p><p><b>+' + s.pass_points + ' points de Pass</b>' + (s.kind === 'whois' ? ' · <b>+' + (s.credits_won || 0) + ' crédits</b>' : '') + '</p><p class="muted">Ta mission « Joue au mini-jeu du jour » est faite : récupère-la dans l\'onglet Packs. Prochain jeu demain.</p></div>';
   }
   function mgRefresh(){ loadMiniCard(); loadMissions(); loadPassCard(); refreshMe(true); }
   const MG_ZN = ['en haut à gauche', 'en haut au centre', 'en haut à droite', 'en bas à gauche', 'en bas au centre', 'en bas à droite'];
@@ -4920,7 +4948,49 @@
       (interactive ? '<div class="mg-zones">' + [0, 1, 2, 3, 4, 5].map(z => '<button type="button" class="mg-zone" data-zone="' + z + '" aria-label="Tirer ' + MG_ZN[z] + '"></button>').join('') + '</div>' : '') +
       '<div class="mg-keeper" id="mgKeeper" style="left:50%;top:62%;">🧤</div><div class="mg-ball" id="mgBall" style="left:50%;top:136%;">⚽</div></div></div>';
   }
+  // Qui est-ce ? : la photo arrive sous un nom caché, elle est pixelisée dans le navigateur (moins à chaque essai)
+  const WHOIS_BLOCKS = [7, 13, 24];
+  function whoisPath(x){
+    try { const b = atob(x), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return Array.from(new TextDecoder().decode(u)).reverse().join(''); } catch(e) { return ''; }
+  }
+  function drawWhois(canvas, path, level){
+    const img = new Image();
+    img.onload = () => {
+      const n = WHOIS_BLOCKS[Math.min(level, WHOIS_BLOCKS.length - 1)], sm = document.createElement('canvas'); sm.width = sm.height = n;
+      const c = sm.getContext('2d'), r = Math.min(n / img.width, n / img.height), w = img.width * r, h = img.height * r; c.drawImage(img, (n - w) / 2, (n - h) / 2, w, h);
+      const g = canvas.getContext('2d'); g.imageSmoothingEnabled = false; g.clearRect(0, 0, canvas.width, canvas.height); g.drawImage(sm, 0, 0, canvas.width, canvas.height);
+    };
+    img.src = encodeURI(path);
+  }
+  function renderWhois(fb){
+    const s = miniState, body = byId('modalBody'); byId('modalTitle').textContent = '🎮 Mini-jeu du jour · Qui est-ce ?';
+    const done = s.photos || [], chips = done.map(p => p.found ? '✅' : '❌').join('') + (s.photo ? '🟡' : '') + '⚪'.repeat(Math.max(0, s.rounds - done.length - (s.photo ? 1 : 0)));
+    const head = '<div class="mg-prog">' + (s.photo && !(fb && fb.round_over) ? 'Photo ' + (s.photo.index + 1) + ' / ' + s.rounds + ' · ' : '') + 'trouvées : ' + s.score + ' · 💰 +' + (s.credits_won || 0) + ' crédits</div><div class="mg-shots">' + chips + '</div>';
+    let h = '';
+    if (fb && fb.round_over) {
+      h = head + '<div class="wh-reveal"><img src="' + escapeHtml(encodeURI(fb.photo_url || '')) + '" alt=""></div><div class="mg-msg ' + (fb.correct ? 'good' : 'stop') + '">' +
+        (fb.correct ? '✅ Bravo, c\'était <b>' + escapeHtml(fb.answer) + '</b> ! +' + fb.credits + ' crédits' : '😶 Raté, c\'était <b>' + escapeHtml(fb.answer) + '</b>.') + '</div>' +
+        '<button class="btn-primary" type="button" id="mgNext">' + (s.finished ? 'Voir mon score' : 'Photo suivante') + '</button>';
+    } else if (s.finished) h = head + mgEnd(s);
+    else if (s.photo) {
+      const p = s.photo, cr = s.credits_by_try || [6, 4, 2];
+      h = head + '<div class="wh-stage"><canvas id="whCanvas" width="240" height="240" aria-label="Photo pixelisée d\'un joueur du club"></canvas></div>' +
+        (fb && !fb.correct ? '<div class="mg-msg stop">❌ Ce n\'est pas ' + escapeHtml(fb.guess) + ' : la photo devient plus nette…</div>' : '') +
+        '<p class="muted" style="text-align:center;margin:4px 0;">Essai ' + (p.tries.length + 1) + ' / ' + s.tries_max + ' · trouvé maintenant : <b>+' + p.credits_now + ' crédits</b> (' + cr.join(' / ') + ' selon l\'essai)' + (p.tries.length ? '<br>Déjà essayé : ' + p.tries.map(escapeHtml).join(', ') : '') + '</p>' +
+        '<div class="wh-form"><select id="whInput" aria-label="Qui est-ce ?"><option value="">— Qui est-ce ? —</option>' + (s.names || []).filter(n => !p.tries.includes(n)).map(n => '<option>' + escapeHtml(n) + '</option>').join('') + '</select><button class="btn-primary" type="button" id="whGo">Valider</button></div>';
+    }
+    body.innerHTML = h;
+    const cv = byId('whCanvas'); if (cv && s.photo) drawWhois(cv, whoisPath(s.photo.img), s.photo.level);
+    const go = byId('whGo'), inp = byId('whInput');
+    if (go) go.addEventListener('click', async () => {
+      const name = inp.value; if (!name) { toast('Choisis un joueur dans la liste'); return; } go.disabled = true;
+      try { const r = await api('/minigame/guess', { method: 'POST', body: JSON.stringify({ name }) }); miniState = r; renderWhois({ correct: r.correct, round_over: r.round_over, answer: r.answer, photo_url: r.photo_url, credits: r.credits, guess: name }); if (r.credits || r.finished) mgRefresh(); }
+      catch(e) { toast(e.message); go.disabled = false; }
+    });
+    const nx = byId('mgNext'); if (nx) nx.addEventListener('click', () => renderWhois());
+  }
   function renderMinigame(fb){
+    if (miniState && miniState.kind === 'whois') { renderWhois(fb); return; }
     const s = miniState, body = byId('modalBody'); byId('modalTitle').textContent = '🎮 Mini-jeu du jour · ' + s.title; let h = '';
     if (s.kind === 'quiz') {
       if (fb) {
@@ -5197,6 +5267,124 @@
     });
     row.appendChild(buy); root.appendChild(row);
   }
+  // ---------- La pièce cachée (module hidden_coin) ----------
+  // Le serveur n'envoie que l'empreinte (sha256 « sel:cachette ») : chaque cachette calcule la sienne. Même liste que hidden_coin.SPOTS.
+  const COIN_SPOTS = {
+    'brand': () => document.querySelector('.topbar .brand'), 'pack-actions': () => document.querySelector('#tab-pack .pack-actions'), 'pack-hero': () => document.querySelector('#tab-pack .pitch-hero'),
+    'coll-intro': () => document.querySelector('#tab-collection .collection-intro'), 'coll-tools': () => byId('collTools'),
+    'market-auction': () => byId('auctionBox'), 'market-offers': () => byId('offersForMeBox'), 'market-myoffers': () => byId('myOffersBox'), 'market-swaps': () => byId('swapsBox'), 'market-history': () => byId('tradeHistoryBox'),
+    'shop': () => document.querySelector('#tab-shop .help-row'), 'classement': () => document.querySelector('#tab-classement .help-row'),
+    'tournoi-rules': () => { const u = document.querySelector('#tab-tournoi .tn-rules'); return u && u.parentElement; }, 'chat': () => document.querySelector('#tab-chat .panel-box'),
+    'news-upcoming': () => { const e = byId('upcomingEl'); return e && e.parentElement; }, 'news-prono': () => { const e = byId('pronoEl'); return e && e.parentElement; }, 'news-stats': () => { const e = byId('playerStatsEl'); return e && e.parentElement; },
+    'duel-proposals': () => document.querySelector('#tab-duels .duel-proposals'), 'duel-club': () => byId('clubBox'), 'duel-board': () => document.querySelector('#tab-duels .duel-grid-board'),
+    'duel-history': () => { const e = byId('duelHistoryEl'); return e && e.parentElement; }, 'footer': () => byId('siteFooter'),
+  };
+  let coinSpotCache = { salt: null, spot: null };
+  async function coinSpot(c){
+    if (coinSpotCache.salt === c.s) return coinSpotCache.spot;
+    let found = null;
+    for (const id of Object.keys(COIN_SPOTS)) {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(c.s + ':' + id));
+      if (Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('') === c.h) { found = id; break; }
+    }
+    coinSpotCache = { salt: c.s, spot: found }; return found;
+  }
+  async function placeCoin(){
+    const c = meInfo && meInfo.coin, old = document.querySelector('.hidden-coin');
+    if (!c || !c.active || c.found || !c.h || !window.crypto || !crypto.subtle) { if (old) old.remove(); return; }
+    const id = await coinSpot(c), host = id && COIN_SPOTS[id] ? COIN_SPOTS[id]() : null;
+    if (!host) { if (old) old.remove(); return; }
+    if (old && old.parentElement === host) return;
+    if (old) old.remove();
+    if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'hidden-coin'; b.setAttribute('aria-label', 'Pièce');
+    b.style.left = (3 + parseInt(c.h.slice(0, 2), 16) % 90) + '%'; b.style.top = (6 + parseInt(c.h.slice(2, 4), 16) % 78) + '%';
+    b.addEventListener('click', ev => { ev.preventDefault(); ev.stopPropagation(); claimCoin(id, b); }, true);
+    host.appendChild(b);
+  }
+  async function claimCoin(id, b){
+    b.disabled = true;
+    try {
+      const r = await api('/coin/claim', { method: 'POST', body: JSON.stringify({ spot: id }) });
+      if (r.status === 'test') { toast('🪙 ' + r.message + ' Elle vaut ' + r.value + ' crédits.'); b.disabled = false; return; }
+      b.remove(); const pop = document.createElement('div'); pop.className = 'coin-pop'; pop.textContent = '🪙'; document.body.appendChild(pop); setTimeout(() => pop.remove(), 1700);
+      toast('🪙 Pièce cachée trouvée ' + r.where + ' : +' + r.credits + ' crédits !'); refreshMe(true);
+    } catch(e) { toast(e.message); b.remove(); refreshMe(true); }
+  }
+  function renderCoinLine(){
+    const el = byId('coinLine'), c = meInfo && meInfo.coin; if (!el) return;
+    if (!c || c.paused) { el.hidden = true; return; }
+    el.hidden = false;
+    if (!c.active) el.innerHTML = '🪙 <b>La pièce cachée</b> réapparaît à ' + c.appear_hour + ' h quelque part sur le site. Le premier qui la touche la gagne !';
+    else if (c.found) el.innerHTML = '🪙 La pièce du jour a été trouvée par ' + pseudoLink(c.found.pseudo) + ' à ' + escapeHtml(c.found.at || '?') + ', ' + escapeHtml(c.found.where) + ' (+' + c.found.credits + ' crédits). Prochaine pièce demain à ' + c.appear_hour + ' h.';
+    else el.innerHTML = '🪙 <b>Une pièce d\'or est cachée quelque part sur le site !</b> Elle vaut <b>' + c.value + ' crédits</b> en ce moment (+' + c.per_hour + ' par heure, ' + c.max + ' au plus). Le premier qui la touche la gagne : ouvre l\'œil…';
+  }
+  setInterval(() => { try { placeCoin(); } catch(e) { /* jamais bloquant */ } }, 2500);          // une partie du site redessinée : la pièce revient à sa place
+
+  // ---------- Tickets à gratter (module scratch) ----------
+  function renderTicketLine(){
+    const el = byId('ticketLine'), t = meInfo && meInfo.tickets; if (!el) return;
+    if (!t) { el.hidden = true; return; }
+    el.hidden = false; el.classList.toggle('on', t.unscratched > 0);
+    el.innerHTML = t.unscratched > 0
+      ? '<span>🎟️ <b>' + t.unscratched + ' ticket' + (t.unscratched > 1 ? 's' : '') + ' à gratter</b> · ' + t.today + ' / ' + t.daily_max + ' gagnés aujourd\'hui</span><button class="btn-small" type="button">Gratter</button>'
+      : '<span>🎟️ Un <b>ticket à gratter</b> après chaque match 1v1 (' + t.today + ' / ' + t.daily_max + ' aujourd\'hui) : jusqu\'à 100 crédits !</span>';
+    const b = el.querySelector('button'); if (b) b.addEventListener('click', openTickets);
+  }
+  let tkList = null;
+  async function openTickets(){
+    try { tkList = await api('/tickets'); } catch(e) { toast(e.message); return; }
+    byId('modalTitle').textContent = '🎟️ Tickets à gratter'; byId('userCollectionModal').style.display = 'flex'; renderTicket();
+  }
+  function renderTicket(){
+    const body = byId('modalBody'), L = tkList, t = L.tickets[0];
+    const prizes = (L.prizes || []).map(p => p.symbol + ' ' + p.credits).join(' · ');
+    if (!t) {
+      body.innerHTML = '<p style="text-align:center;">Plus de ticket à gratter. Joue un match 1v1 pour en gagner un (' + L.daily_max + ' par jour au plus).</p>' +
+        (L.recent.length ? '<p class="muted" style="text-align:center;">Derniers tickets : ' + L.recent.map(r => r.prize ? '<b>+' + r.prize + '</b>' : '✗').join(' · ') + '</p>' : '');
+      return;
+    }
+    body.innerHTML = '<div class="tk-card"><div class="tk-head">🎟️ Ticket du club<small>3 symboles identiques = gagné · ' + L.tickets.length + ' ticket' + (L.tickets.length > 1 ? 's' : '') + ' en attente</small></div>' +
+      '<div class="tk-wrap" id="tkWrap"><div class="tk-grid" id="tkGrid">' + '<div class="tk-cell"></div>'.repeat(6) + '</div><canvas class="tk-cover" id="tkCover"></canvas></div>' +
+      '<div class="tk-prizes">' + prizes + '</div><div class="tk-msg" id="tkMsg">Gratte avec ton doigt ou ta souris</div>' +
+      '<div class="tk-actions"><button class="btn-small tk-all" type="button" id="tkAll">Tout gratter</button></div></div>';
+    const wrap = byId('tkWrap'), cv = byId('tkCover'), ctx = cv.getContext('2d');
+    cv.width = wrap.clientWidth; cv.height = wrap.clientHeight;
+    const g = ctx.createLinearGradient(0, 0, cv.width, cv.height); g.addColorStop(0, '#cfd3d8'); g.addColorStop(.5, '#f1f3f5'); g.addColorStop(1, '#aeb4bb');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, cv.width, cv.height); ctx.fillStyle = '#7b828b'; ctx.font = 'bold 20px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('🪙 GRATTE ICI 🪙', cv.width / 2, cv.height / 2 + 7);
+    ctx.globalCompositeOperation = 'destination-out';
+    let result = null, asking = null, drawing = false, moves = 0, over = false;
+    const reveal = () => {
+      if (!asking) asking = api('/tickets/' + t.id + '/scratch', { method: 'POST' }).then(r => {
+        result = r; byId('tkGrid').innerHTML = r.cells.map(c => '<div class="tk-cell">' + c + '</div>').join(''); return r;
+      }).catch(e => { toast(e.message); openTickets(); });
+      return asking;
+    };
+    const finish = async () => {
+      if (over) return; over = true; const r = await reveal(); if (!r) return;
+      cv.style.opacity = '0'; setTimeout(() => cv.remove(), 500);
+      const win = r.prize ? (L.prizes.find(p => p.credits === r.prize) || {}).symbol : null;
+      if (win) byId('tkGrid').querySelectorAll('.tk-cell').forEach(c => { if (c.textContent === win) c.classList.add('win'); });
+      const msg = byId('tkMsg'); msg.className = 'tk-msg' + (r.prize ? ' win' : ''); msg.innerHTML = r.prize ? '🎉 Gagné : +' + r.prize + ' crédits !' : 'Perdu… retente au prochain match !';
+      L.tickets.shift(); L.recent.unshift({ prize: r.prize });
+      byId('tkAll').outerHTML = L.tickets.length ? '<button class="btn-primary" type="button" id="tkNext">Ticket suivant (' + L.tickets.length + ')</button>' : '';
+      const nx = byId('tkNext'); if (nx) nx.addEventListener('click', renderTicket);
+      refreshMe(true);
+    };
+    const cleared = () => { const d = ctx.getImageData(0, 0, cv.width, cv.height).data; let n = 0, k = 0; for (let i = 3; i < d.length; i += 4 * 37) { k++; if (d[i] === 0) n++; } return k ? n / k : 0; };
+    const at = e => { const b = cv.getBoundingClientRect(); return [(e.clientX - b.left) * cv.width / b.width, (e.clientY - b.top) * cv.height / b.height]; };
+    let last = null;                // trait continu entre deux positions du doigt (un geste rapide ne laisse pas de trous)
+    const scratchAt = e => {
+      const [x, y] = at(e); ctx.lineWidth = 40; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(...(last || [x, y])); ctx.lineTo(x, y); ctx.stroke(); last = [x, y];
+      if (++moves % 8 === 0 && cleared() > 0.5) finish();
+    };
+    cv.addEventListener('pointerdown', e => { drawing = true; last = null; cv.setPointerCapture(e.pointerId); reveal(); scratchAt(e); });
+    cv.addEventListener('pointermove', e => { if (drawing) scratchAt(e); });
+    const stop = () => { drawing = false; last = null; if (!over && cleared() > 0.5) finish(); };
+    cv.addEventListener('pointerup', stop); cv.addEventListener('pointercancel', stop);
+    byId('tkAll').addEventListener('click', finish);
+  }
+
   function renderGelLine(){
     const el = byId('gelLine'), g = meInfo && meInfo.fatigue_gel; if (!el) return;
     if (!g) { el.hidden = true; return; }
@@ -6050,6 +6238,7 @@
       if (divUp && divUp.length) { const top = divUp[divUp.length - 1]; html += '<br>' + top.icon + ' Division <b>' + escapeHtml(top.name) + '</b> atteinte ! ' + divUp.map(x => divReward(x)).filter(Boolean).join(', ') + '.'; }
       const myBonus = (recap.credits_instead || {})[recap.challenger];
       if (myBonus) html += '<br>💰 Tu as déjà gagné tes <b>' + (recap.duel_pack_cap || 10) + ' packs du jour en 1v1</b> : tu reçois <b>+' + myBonus + ' crédit' + (myBonus > 1 ? 's' : '') + '</b> à la place, pour acheter des packs au Shop. Les packs reviennent à minuit.';
+      if ((recap.tickets_to || []).includes(recap.challenger)) html += '<br>🎟️ Tu gagnes un <b>ticket à gratter</b> ! <button class="btn-small" id="msTicket" type="button">Gratter</button>';
       if ((recap.gel_to || []).includes(recap.challenger)) html += '<br>🧊 <b>Gel de fatigue</b> : tes cartes n\'ont pas perdu de forme pendant ce match.';
       if ((recap.ultra_to || []).includes(recap.challenger)) html += '<br>🎁 <b>' + (recap.ultra_every || 20) + ' matchs 1v1 de plus aujourd\'hui : un pack ultra</b> t\'attend dans l\'onglet Packs !';
       const myLoup = (recap.loup_credits || {})[recap.challenger];
@@ -6066,6 +6255,8 @@
     root.innerHTML = '<div class="match-result">' + html + '</div>';
     const go = byId('msGoPacks');
     if (go) go.addEventListener('click', () => { closeMatchModal(); document.querySelector('.tab[data-tab="pack"]').click(); });
+    const tk = byId('msTicket');
+    if (tk) tk.addEventListener('click', () => { closeMatchModal(); openTickets(); });
   }
   function finishMatch(){
     byId('msSkip').style.display = 'none';
