@@ -1103,6 +1103,7 @@
   .hidden-coin:hover{transform:scale(1.25);opacity:1;}
   @keyframes coinGlint{0%,92%,100%{filter:none;}95%{filter:brightness(1.6) drop-shadow(0 0 4px #ffe58a);}}
   .coin-line{margin:10px 0;padding:9px 12px;border-radius:12px;font-size:13px;background:linear-gradient(90deg,rgba(242,201,76,.18),rgba(242,201,76,.06));border:1px solid rgba(201,151,27,.35);} .coin-line[hidden]{display:none;}
+  .coin-hints{margin:6px 0 2px 0;padding-left:18px;} .coin-hints li{margin:2px 0;}
   .coin-pop{position:fixed;left:50%;top:42%;z-index:9999;font-size:72px;transform:translate(-50%,-50%);pointer-events:none;animation:coinPop 1.6s ease-out forwards;}
   @keyframes coinPop{0%{transform:translate(-50%,-50%) scale(.3) rotateY(0);opacity:0;}25%{opacity:1;transform:translate(-50%,-50%) scale(1.2) rotateY(360deg);}100%{transform:translate(-50%,-140%) scale(1) rotateY(720deg);opacity:0;}}
   /* Tickets à gratter */
@@ -2366,6 +2367,7 @@
     const scaleBox = ov.querySelector('.cv-scale'), tilt = ov.querySelector('.cv-tilt');
     scaleBox.appendChild(el);
     document.body.appendChild(ov);
+    coinTry('viewer:' + (card.player_name || '') + '|' + (card.tier || ''), ov.querySelector('.cv-stage'));      // la pièce cachée du jour ?
     const prevFocus = document.activeElement;
     const fit = () => {          // la carte garde sa taille de départ (ses textes et sa photo restent bien placés) et on l'agrandit pour remplir l'écran
       scaleBox.style.zoom = '1';   // mesure à la taille normale
@@ -2485,6 +2487,7 @@
       if (card && card.quantity > 0 && !card._viewing && card.id && ['joueur', 'fan', 'mascotte', 'equipement'].includes(kind)) loadLevelBox(body, card);      // faire évoluer cette carte (joueur, Fan, Loup, équipement)
       if (card && card.quantity > 0 && !card._viewing && card.id && card.tier === 'commune') loadUpgradeRareBox(body, card);      // 5 doublons de la commune → la rare de la même personne
       document.getElementById('userCollectionModal').style.display = 'flex';
+      coinTry('sheet:' + p.name + '|' + p.tier, body);                                         // la pièce cachée du jour ?
     } catch(e) { toast(e.message); }
   }
   // Possession : part des joueurs qui ont au moins un exemplaire de la carte (GET /cards/ownership : une requête pour toutes les cartes,
@@ -2866,6 +2869,7 @@
         '<details class="season-full" data-key="' + escapeHtml(se.key) + '"><summary>📋 Classement complet</summary><div class="season-full-body muted">Chargement…</div></details>').join('')
         : '<div class="empty-state">Aucune saison terminée pour l\'instant. La première se termine à la fin du mois en cours : le podium et ses trophées apparaîtront ici.</div>');
       document.querySelectorAll('#modalBody .season-hist .pseudo-link').forEach(b => b.addEventListener('click', () => openProfile(b.dataset.pseudo)));
+      coinTry('window:seasons', document.getElementById('modalBody'));
       document.querySelectorAll('#modalBody details.season-full').forEach(d => d.addEventListener('toggle', () => { if (d.open && !d.dataset.loaded) loadSeasonFull(d); }));
       document.getElementById('userCollectionModal').style.display = 'flex';
     } catch(e) { toast('Impossible de charger l\'historique des saisons'); }
@@ -2901,6 +2905,7 @@
       modalHistoryPush();
       document.getElementById('modalTitle').textContent = mine ? 'Mon profil' : 'Profil de ' + p.pseudo;
       renderProfile(p, badges, mine, secrets);
+      coinTry('profile:' + p.pseudo, document.getElementById('modalBody'));                    // la pièce cachée du jour ?
       document.getElementById('userCollectionModal').style.display = 'flex';
     } catch(e) { toast(e.message); }
   }
@@ -3002,7 +3007,7 @@
   })();
 
   // ---------- Numéro de version : « Site » (cette page) et « Serveur » doivent afficher le MÊME numéro ----------
-  const SITE_VERSION = '2026.12.06.2';
+  const SITE_VERSION = '2026.12.06.3';
   (async function showVersions(){
     const el = document.getElementById('siteVersionText'); if (!el) return;
     let srv = null; try { srv = (await (await fetch(API_BASE + '/version')).json()).version; } catch(e) { srv = null; }
@@ -3719,7 +3724,8 @@
     const buy = byId('passBuy'); if (buy) buy.addEventListener('click', passBuyPremium);
     const bl = byId('passBuyLevel'); if (bl) bl.addEventListener('click', passBuyLevel);
     body.querySelectorAll('.help-btn').forEach(b => b.addEventListener('click', () => openHelp(b.dataset.help, b)));
-    byId('passCosm').addEventListener('click', () => { closeUserCollectionModal(); openCosmetics({ pseudo: meInfo.pseudo, avatar: (meInfo.avatar || null) }); });
+    byId('passCosm').addEventListener('click', () => { closeUserCollectionModal(); openCosmetics({ pseudo: meInfo.pseudo, avatar: (meInfo.avatar || null) }); })
+    coinTry('window:pass', body);;
   }
   async function openPass(){
     try { passData = await api('/pass'); } catch(e) { toast(e.message); return; }
@@ -3941,7 +3947,7 @@
       try { renderDivisionBar(); } catch(e) { /* idem */ }                                     // division de saison 1v1
       try { renderGelLine(); } catch(e) { /* idem */ }
       try { renderTicketLine(); } catch(e) { /* idem */ }                                     // tickets à gratter (onglet 1v1)
-      try { renderCoinLine(); placeCoin(); } catch(e) { /* idem */ }                            // la pièce cachée du jour
+      try { renderCoinLine(); } catch(e) { /* idem */ }                                         // la pièce cachée du jour (indices)
       try { renderAdvent(); } catch(e) { /* idem */ }
       try { renderDraftWeekBanner(); } catch(e) { /* idem */ }
       try { renderOnline(meInfo.online); } catch(e) { /* idem */ }                                          // gel de fatigue (ligne sous la barre)
@@ -4522,7 +4528,7 @@
     document.getElementById('helpBody').innerHTML = '<p class="help-note">Chargement…</p>';
     document.getElementById('helpModal').style.display = 'flex';
     document.getElementById('helpClose').focus();
-    try { document.getElementById('helpBody').innerHTML = await h.html(); }
+    try { document.getElementById('helpBody').innerHTML = await h.html(); coinTry('help:' + key, document.getElementById('helpBody')); }
     catch(e) { document.getElementById('helpBody').innerHTML = '<p>Impossible de charger l\'aide pour le moment.</p>'; }
   }
   function closeHelp(){ document.getElementById('helpModal').style.display = 'none'; if (helpOpener) { helpOpener.focus(); helpOpener = null; } }
@@ -5268,39 +5274,20 @@
     row.appendChild(buy); root.appendChild(row);
   }
   // ---------- La pièce cachée (module hidden_coin) ----------
-  // Le serveur n'envoie que l'empreinte (sha256 « sel:cachette ») : chaque cachette calcule la sienne. Même liste que hidden_coin.SPOTS.
-  const COIN_SPOTS = {
-    'brand': () => document.querySelector('.topbar .brand'), 'pack-actions': () => document.querySelector('#tab-pack .pack-actions'), 'pack-hero': () => document.querySelector('#tab-pack .pitch-hero'),
-    'coll-intro': () => document.querySelector('#tab-collection .collection-intro'), 'coll-tools': () => byId('collTools'),
-    'market-auction': () => byId('auctionBox'), 'market-offers': () => byId('offersForMeBox'), 'market-myoffers': () => byId('myOffersBox'), 'market-swaps': () => byId('swapsBox'), 'market-history': () => byId('tradeHistoryBox'),
-    'shop': () => document.querySelector('#tab-shop .help-row'), 'classement': () => document.querySelector('#tab-classement .help-row'),
-    'tournoi-rules': () => { const u = document.querySelector('#tab-tournoi .tn-rules'); return u && u.parentElement; }, 'chat': () => document.querySelector('#tab-chat .panel-box'),
-    'news-upcoming': () => { const e = byId('upcomingEl'); return e && e.parentElement; }, 'news-prono': () => { const e = byId('pronoEl'); return e && e.parentElement; }, 'news-stats': () => { const e = byId('playerStatsEl'); return e && e.parentElement; },
-    'duel-proposals': () => document.querySelector('#tab-duels .duel-proposals'), 'duel-club': () => byId('clubBox'), 'duel-board': () => document.querySelector('#tab-duels .duel-grid-board'),
-    'duel-history': () => { const e = byId('duelHistoryEl'); return e && e.parentElement; }, 'footer': () => byId('siteFooter'),
-  };
-  let coinSpotCache = { salt: null, spot: null };
-  async function coinSpot(c){
-    if (coinSpotCache.salt === c.s) return coinSpotCache.spot;
-    let found = null;
-    for (const id of Object.keys(COIN_SPOTS)) {
-      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(c.s + ':' + id));
-      if (Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('') === c.h) { found = id; break; }
-    }
-    coinSpotCache = { salt: c.s, spot: found }; return found;
-  }
-  async function placeCoin(){
-    const c = meInfo && meInfo.coin, old = document.querySelector('.hidden-coin');
-    if (!c || !c.active || c.found || !c.h || !window.crypto || !crypto.subtle) { if (old) old.remove(); return; }
-    const id = await coinSpot(c), host = id && COIN_SPOTS[id] ? COIN_SPOTS[id]() : null;
-    if (!host) { if (old) old.remove(); return; }
-    if (old && old.parentElement === host) return;
-    if (old) old.remove();
-    if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'hidden-coin'; b.setAttribute('aria-label', 'Pièce');
-    b.style.left = (3 + parseInt(c.h.slice(0, 2), 16) % 90) + '%'; b.style.top = (6 + parseInt(c.h.slice(2, 4), 16) % 78) + '%';
-    b.addEventListener('click', ev => { ev.preventDefault(); ev.stopPropagation(); claimCoin(id, b); }, true);
-    host.appendChild(b);
+  // Elle n'est jamais sur la page elle-même : seulement À L'INTÉRIEUR d'une fiche de carte, d'une carte en grand écran, d'un profil,
+  // d'une aide ou d'une fenêtre. Le serveur n'envoie que l'empreinte (sha256 « sel:cachette ») : à chaque ouverture, on calcule celle de l'endroit.
+  async function coinTry(key, host){
+    try {
+      const c = meInfo && meInfo.coin;
+      if (!host || !c || !c.active || c.found || !c.h || !window.crypto || !crypto.subtle) return;
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(c.s + ':' + key));
+      if (Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('') !== c.h || host.querySelector('.hidden-coin')) return;
+      if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'hidden-coin'; b.setAttribute('aria-label', 'Pièce');
+      b.style.left = (4 + parseInt(c.h.slice(0, 2), 16) % 86) + '%'; b.style.top = (8 + parseInt(c.h.slice(2, 4), 16) % 80) + '%';
+      ['click', 'pointerdown', 'mousedown'].forEach(t => b.addEventListener(t, ev => { ev.stopPropagation(); if (t === 'click') { ev.preventDefault(); claimCoin(key, b); } }, true));
+      host.appendChild(b);
+    } catch(e) { /* jamais bloquant */ }
   }
   async function claimCoin(id, b){
     b.disabled = true;
@@ -5317,9 +5304,10 @@
     el.hidden = false;
     if (!c.active) el.innerHTML = '🪙 <b>La pièce cachée</b> réapparaît à ' + c.appear_hour + ' h quelque part sur le site. Le premier qui la touche la gagne !';
     else if (c.found) el.innerHTML = '🪙 La pièce du jour a été trouvée par ' + pseudoLink(c.found.pseudo) + ' à ' + escapeHtml(c.found.at || '?') + ', ' + escapeHtml(c.found.where) + ' (+' + c.found.credits + ' crédits). Prochaine pièce demain à ' + c.appear_hour + ' h.';
-    else el.innerHTML = '🪙 <b>Une pièce d\'or est cachée quelque part sur le site !</b> Elle vaut <b>' + c.value + ' crédits</b> en ce moment (+' + c.per_hour + ' par heure, ' + c.max + ' au plus). Le premier qui la touche la gagne : ouvre l\'œil…';
+    else el.innerHTML = '🪙 <b>Une pièce d\'or est cachée quelque part dans le site</b> : dans une fiche, une carte en grand, un profil, une aide ou une fenêtre… Elle vaut <b>' + c.value + ' crédits</b> en ce moment (+' + c.per_hour + ' par heure, ' + c.max + ' au plus). Le premier qui la touche la gagne.' +
+      ((c.hints || []).length ? '<ul class="coin-hints">' + c.hints.map(h => '<li>🔎 ' + escapeHtml(h) + '</li>').join('') + '</ul>' : '') +
+      (c.next_hint_hour ? '<small class="muted">' + ((c.hints || []).length ? 'Indice suivant' : 'Premier indice') + ' à ' + c.next_hint_hour + ' h.</small>' : '');
   }
-  setInterval(() => { try { placeCoin(); } catch(e) { /* jamais bloquant */ } }, 2500);          // une partie du site redessinée : la pièce revient à sa place
 
   // ---------- Tickets à gratter (module scratch) ----------
   function renderTicketLine(){
@@ -6890,6 +6878,7 @@
         '<p class="duel-hint" style="margin-top:10px;">Seulement les matchs 1v1 (ni tournoi, ni défi du club). Ces stats ne sont visibles que par toi. Les plus anciens matchs, joués avant le récit minute par minute, comptent dans le bilan mais pas dans les cartes, buteurs et tactiques.</p>';
     }
     body.querySelectorAll('.mys-tabs button').forEach(b => b.addEventListener('click', () => openMyStats(b.dataset.scope)));
+    coinTry('window:mystats', body);
   }
   byId('myStatsBtn').addEventListener('click', () => openMyStats());
   byId('myStatsClose').addEventListener('click', () => { byId('myStatsModal').style.display = 'none'; });
@@ -6970,6 +6959,7 @@
     body.innerHTML = html;
     body.querySelectorAll('[data-ckind]').forEach(b => b.addEventListener('click', () => openCredits(b.dataset.ckind)));
     const m = byId('creditsMoreBtn'); if (m) m.addEventListener('click', () => openCredits(null, true));
+    coinTry('window:credits', body);
   }
   byId('creditsBtn').addEventListener('click', () => openCredits('all'));
   byId('creditsClose').addEventListener('click', () => { byId('creditsModal').style.display = 'none'; });
@@ -7133,7 +7123,7 @@
     document.getElementById('changelogClose').focus();
     await loadChangelog();
     if (changelogItems === null) { body.innerHTML = '<p>Impossible de charger les nouveautés pour le moment.</p>'; return; }
-    body.innerHTML = changelogHTML(changelogItems);
+    body.innerHTML = changelogHTML(changelogItems); coinTry('window:changelog', body);
     document.querySelector('#changelogModal .modal-box').scrollTop = 0;
     markChangelogSeen();
   }
