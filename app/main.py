@@ -19,7 +19,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
 from .database import Base, engine, get_db, SessionLocal
-from . import game_logic, duel_engine, schemas, schemas_social, weekly, push, schema_upgrades, missions, profiles, challenges, offers, seasons, version, admin_page, welcome, sessions, collection_tools, admin_tools, avatars, cosmetics, chat, swaps, prono, tournament, battlepass, backup, events, auctions, referral, minigame, club, first_steps, shop_cosmetics, motm, card_levels, fatigue, inbox, changelog, ownership, numbered, club_auctions, tactic_trends, player_packs, shop_sounds, draft, duel_stats, features, pantheon, communaute, secret_achievements, dupe_upgrade, fatigue_gel, poppers, advent, all_cards as every_card, rename_player, edition_packs, draft_week, collection_bonus, presence, credit_log, divisions, photo_renames, admin_attempts, match_lineups, art_cards
+from . import game_logic, duel_engine, schemas, schemas_social, weekly, push, schema_upgrades, missions, profiles, challenges, offers, seasons, version, admin_page, welcome, sessions, collection_tools, admin_tools, avatars, cosmetics, chat, swaps, prono, tournament, battlepass, backup, events, auctions, referral, minigame, club, first_steps, shop_cosmetics, motm, card_levels, fatigue, inbox, changelog, ownership, numbered, club_auctions, tactic_trends, player_packs, shop_sounds, draft, duel_stats, features, pantheon, communaute, secret_achievements, dupe_upgrade, fatigue_gel, poppers, advent, all_cards as every_card, rename_player, edition_packs, draft_week, collection_bonus, presence, credit_log, divisions, photo_renames, admin_attempts, match_lineups, art_cards, loup
 from sqlalchemy import or_, func
 from .models import (User, Card, Player, OwnedCard, PackState, Listing, Tier, Match, MatchGoal, MatchAssist,
                      Team, TeamSlot, Duel, MatchProposal, UpcomingMatch, MatchMoment, JobRun, PushSubscription, NotifPref, NotifState, PushOutbox, AppSetting, CardUsage)
@@ -60,6 +60,7 @@ app.include_router(collection_bonus.router)    # récompenses secrètes de colle
 app.include_router(draft_week.router)          # semaine draft du mois : tirage, annonce, podium (admin)
 app.include_router(rename_player.router)        # admin : renommer une personne du club (fiche, cartes gold, Édition Noire, historique)
 app.include_router(every_card.router)            # admin : comptes qui ont d'office toutes les cartes du jeu
+app.include_router(loup.router)                 # le Loup : pleines lunes, hurlements (admin)
 app.include_router(advent.router)               # calendrier de l'avent : une case par jour du 1er au 25 décembre
 app.include_router(poppers.router)              # poppers au shop : une personne remise à 100 % de forme (100 crédits, 1 achat par jour)
 app.include_router(fatigue_gel.router)          # gel de fatigue au shop : 5 matchs 1v1 sans fatigue (50 crédits, le prix double à chaque achat du jour)
@@ -192,6 +193,13 @@ def pack_tokens_out(user: User) -> dict:
     return {t: getattr(ps, spec["token_field"]) for t, spec in game_logic.PACK_TYPES.items()}
 
 
+def _safe_loup(db):
+    try:
+        return loup.state(db)
+    except Exception:
+        return None
+
+
 def _safe_advent(db, user):
     try:
         return advent.state(db, user)
@@ -240,6 +248,7 @@ def me(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
             "fatigue_gel": fatigue_gel.state(db, user),            # gel de fatigue : matchs 1v1 sans fatigue restants, prix du prochain achat
             "poppers": poppers.state(db, user),                    # poppers : en réserve, achat du jour possible (forme à 100 %)
             "advent": _safe_advent(db, user),                      # calendrier de l'avent : cases, case du jour, rattrapage
+            "loup": _safe_loup(db),                                # nuits de pleine lune du Loup (aujourd'hui, demain, la prochaine)
             "draft_access": draft.has_access(db, user),           # mode draft (ouvert aux comptes choisis dans l'administration)
             "draft_week": draft_week.status(db),                  # semaine draft du mois (annonce, ouverte, terminée) : bandeau de l'onglet 1v1
             "features": features.flags_for(db, user),             # fonctions en essai : {nom: accès} (draft, pantheon…)
@@ -270,6 +279,7 @@ def me(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
             "fatigue_gel": fatigue_gel.state(db, user),            # gel de fatigue : matchs 1v1 sans fatigue restants, prix du prochain achat
             "poppers": poppers.state(db, user),                    # poppers : en réserve, achat du jour possible (forme à 100 %)
             "advent": _safe_advent(db, user),                      # calendrier de l'avent : cases, case du jour, rattrapage
+            "loup": _safe_loup(db),                                # nuits de pleine lune du Loup (aujourd'hui, demain, la prochaine)
             "draft_access": draft.has_access(db, user),           # mode draft (ouvert aux comptes choisis dans l'administration)
             "draft_week": draft_week.status(db),                  # semaine draft du mois (annonce, ouverte, terminée) : bandeau de l'onglet 1v1
             "features": features.flags_for(db, user),             # fonctions en essai : {nom: accès} (draft, pantheon…)
@@ -1057,6 +1067,7 @@ def admin_delete_user(payload: schemas.AdminDeleteUserRequest, db: Session = Dep
     tournament.on_user_deleted(db, user.id)                                               # ses inscriptions au tournoi
     battlepass.on_user_deleted(db, user.id)
     advent.on_user_deleted(db, user.id)                                                  # ses cases du calendrier de l'avent
+    loup.on_user_deleted(db, user.id)                                                    # ses hurlements du Loup
     every_card.on_user_deleted(db, user.id)                                               # retiré de la liste « toutes les cartes »
     auctions.on_user_deleted(db, user.id)                                                 # ses enchères (et ses mises en tête)
     club_auctions.on_user_deleted(db, user.id)                                            # ses gains aux enchères du club (le pseudo reste dans l'historique)
@@ -2307,6 +2318,7 @@ def _background_tick():
     _tick(auctions.tick)                    # fin des enchères
     _tick(club_auctions.tick)               # enchères du club : résultats, lot du jour à 17h00 (à partir de la date de démarrage)
     _tick(advent.tick)                      # calendrier de l'avent : notification du matin (8 h)
+    _tick(loup.tick)                        # le Loup : annonce des nuits de pleine lune (la veille 18 h, le jour 8 h)
     _tick(every_card.tick)                   # comptes « toutes les cartes » : chaque nouvelle carte donnée tout de suite
     _tick(motm.tick)                        # fin des votes « homme du match » (24 h)
     _tick(art_cards.tick)                   # cartes Art : la carte d'un joueur dont l'image vient d'être posée
@@ -2362,4 +2374,5 @@ async def _startup():
     finally:
         db.close()
     tactic_trends.run_backfill(SessionLocal)              # tendances des tactiques : reprise des anciens matchs (une seule fois)
+    loup.run_backfill(SessionLocal)                       # la meute : matchs déjà joués avec un Loup (une seule fois)
     asyncio.create_task(_weekly_loop())

@@ -68,6 +68,9 @@ LADDERS = [
     {"id": "pass", "title": "Pass terminés", "icon": "🎫", "metric": "pass_completed", "unit": "Pass terminés", "desc": "Atteins le niveau 30 du Pass de saison.", "goals": [1, 3, 5]},
     {"id": "podiums", "title": "Podiums de saison", "icon": "🥇", "metric": "podiums", "unit": "podiums", "desc": "Finis dans les 3 premiers d'une saison 1v1.", "goals": [1, 3, 5]},
     {"id": "numerotees", "title": "Pièces uniques", "icon": "🔢", "metric": "numbered", "unit": "cartes numérotées", "desc": "Possède des cartes numérotées à tirage limité (Édition Noire…).", "goals": [1, 3, 10]},
+    # --- décembre 2026 : le Loup (module loup, branche loup-buzz) ---
+    {"id": "meute", "title": "Meute", "icon": "🐺", "metric": "loup_matches", "unit": "matchs avec un Loup", "desc": "Joue des matchs avec un Loup (1v1, défi du club, tournoi).", "goals": [10, 50, 150, 400]},
+    {"id": "hurleur", "title": "Hurleur", "icon": "🌕", "metric": "loup_howls", "unit": "hurlements", "desc": "Fais hurler ton Loup après un match (plus souvent les nuits de pleine lune).", "goals": [1, 5, 15]},
 ]
 SHOWCASE_MAX = 3
 # Pour la vitrine automatique : les raretés de la plus précieuse à la plus commune.
@@ -165,6 +168,8 @@ def metrics(db, user) -> dict:
         "bonus_days": _counter(db, user.id, "bonus_days"),
         "market": _counter(db, user.id, "market_buy") + _counter(db, user.id, "market_list"),
         "sell_dupes": _counter(db, user.id, "sell_dupes"),
+        "loup_matches": _counter(db, user.id, "loup_matches"),
+        "loup_howls": _counter(db, user.id, "loup_howls"),
         **_more_metrics(db, user, owned),
     }
 

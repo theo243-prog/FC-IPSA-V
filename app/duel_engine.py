@@ -155,6 +155,8 @@ def get_config() -> dict:
         "equipment_bonus": TIER_EQUIPMENT_BONUS,
         "max_equipment": MAX_EQUIPMENT,
         "loup_credits": LOUP_CREDITS_BY_TIER, "loup_daily_cap": LOUP_DAILY_CAP, "loup_daily_matches": DUEL_PACK_DAILY_CAP,
+        "loup_howl_chance": _loup().HOWL_CHANCE, "loup_howl_level_bonus": _loup().HOWL_LEVEL_BONUS, "loup_howl_daily_max": _loup().HOWL_DAILY_MAX,
+        "loup_howl_credits": _loup().HOWL_CREDITS, "loup_full_moon_factor": _loup().FULL_MOON_FACTOR, "loup_howl_moon_factor": _loup().HOWL_MOON_FACTOR,
         "equipment_fatigue_reduction": EQUIPMENT_FATIGUE_REDUCTION, "equipment_fatigue_max": EQUIPMENT_FATIGUE_MAX, "fan_level_bonus": list(game_logic.FAN_LEVEL_BONUS), "equipment_level_reduction": list(game_logic.EQUIPMENT_LEVEL_REDUCTION), "loup_level_credits": list(game_logic.LOUP_LEVEL_CREDITS),
         "synergy": SYNERGY, "synergy_bonus": SYNERGY_BONUS, "home_bonus": HOME_BONUS,
         "elo_scale": ELO_SCALE, "elo_max_loss": ELO_MAX_LOSS, "elo_creator_loss_factor": ELO_CREATOR_LOSS_FACTOR, "elo_win_boost": ELO_WIN_BOOST, "level_note_bonus": list(card_levels.LEVEL_NOTE_BONUS),
@@ -527,8 +529,9 @@ def match_stats(side_a, side_b, events, xg_a, xg_b, rng=None) -> dict:
     return out
 
 
-def _lineup_snapshot(side, fan_card, equipment_cards=(), mascot_card=None, referee_bonus=0.0, forms=None, loup_credits=None, fatigue_mode=True):
-    """loup_credits : crédits rapportés par le Loup à ce match (1v1) ; fatigue_mode : le match fatigue-t-il (1v1 seulement) ?"""
+def _lineup_snapshot(side, fan_card, equipment_cards=(), mascot_card=None, referee_bonus=0.0, forms=None, loup_credits=None, fatigue_mode=True, howl=None):
+    """loup_credits : crédits rapportés par le Loup à ce match ; howl : le lot de son hurlement (module loup) ;
+    fatigue_mode : le match fatigue-t-il (1v1 seulement) ?"""
     forms = forms or {}
     lv = side.get("levels") or {}                                        # niveaux du propriétaire (Fan, Loup, équipement)
     pct = lambda x: round(x * 100, 2)
@@ -547,7 +550,8 @@ def _lineup_snapshot(side, fan_card, equipment_cards=(), mascot_card=None, refer
                  "bonus_pct": pct(game_logic.fan_bonus_value(fan_card, L(fan_card))), "level": L(fan_card), "form": fp(fan_card)} if fan_card else None),
         "mascot": ({"player": mascot_card.player.name, "tier": mascot_card.tier.value,
                     "bonus_pct": 0, "credits_per_match": LOUP_CREDITS_BY_TIER.get(mascot_card.tier.value, 0) + game_logic.LOUP_LEVEL_CREDITS[L(mascot_card)],
-                    "credits_won": loup_credits, "level": L(mascot_card), "form": fp(mascot_card)} if mascot_card else None),
+                    "credits_won": loup_credits, "level": L(mascot_card), "form": fp(mascot_card),
+                    **({"howl": howl} if howl else {})} if mascot_card else None),
         "equipment": [{"player": c.player.name, "tier": c.tier.value,
                        "bonus_pct": 0, "fatigue_reduction_pct": pct(EQUIPMENT_FATIGUE_REDUCTION.get(c.tier.value, 0) + game_logic.EQUIPMENT_LEVEL_REDUCTION[L(c)]), "level": L(c), "form": fp(c)} for c in (equipment_cards or [])],
         "fatigue_reduction_pct": pct(equipment_fatigue_reduction(equipment_cards, lv)) if fatigue_mode else 0,
@@ -641,23 +645,27 @@ def ultra_progress(db: Session, player: User) -> dict:
             "left": ULTRA_EVERY_MATCHES - n % ULTRA_EVERY_MATCHES}
 
 
-def loup_credits(db: Session, player: User, mascot_card) -> int:
+def _loup():
+    from . import loup
+    return loup
+
+
+def loup_credits(db: Session, player: User, mascot_card, howls: dict = None) -> int:
     """Après un match 1v1 joué : compte le match du jour du joueur et lui verse les crédits de son Loup (s'il en aligne un),
-    seulement pendant ses DUEL_PACK_DAILY_CAP (10) premiers matchs 1v1 du jour et dans la limite de LOUP_DAILY_CAP (30) crédits par jour.
+    seulement pendant ses DUEL_PACK_DAILY_CAP (10) premiers matchs 1v1 du jour et dans la limite de LOUP_DAILY_CAP (30) crédits par jour
+    (×3 les nuits de pleine lune, module loup). Avec `howls` (dict), le Loup peut aussi hurler (loup.howl) : {pseudo: lot}.
     Compteurs du jour de missions.daily_count : « duel_matches » (matchs 1v1 joués) et « loup_credits ». Ne valide pas la transaction.
     La forme du Loup n'y change rien ; la mise et les packs ne sont pas touchés."""
-    from . import missions
+    from . import missions, loup
     rank = missions.daily_count(db, player, "duel_matches")              # matchs 1v1 déjà joués aujourd'hui, avant celui-ci
     missions.daily_add(db, player, "duel_matches")
-    if mascot_card is None or rank >= DUEL_PACK_DAILY_CAP:
+    if mascot_card is None:
         return 0
-    lvl = card_levels.level_of(db, player.id, mascot_card.id)          # niveau du Loup : quelques crédits de plus et un plafond relevé
-    n = min(LOUP_CREDITS_BY_TIER.get(mascot_card.tier.value, 0) + game_logic.LOUP_LEVEL_CREDITS[lvl],
-            max(0, LOUP_DAILY_CAP + game_logic.LOUP_LEVEL_DAILY_CAP[lvl] - missions.daily_count(db, player, "loup_credits")))
-    if n > 0:
-        credit_log.add(player, n, "Loup", "match 1v1")
-        missions.daily_add(db, player, "loup_credits", n)
-    return n
+    if rank >= DUEL_PACK_DAILY_CAP:
+        from . import profiles
+        profiles.bump(db, player, "loup_matches")                       # (la meute compte tous les matchs joués avec un Loup)
+        return 0
+    return loup.pay(db, player, mascot_card, "1v1", howls)
 
 
 def play_proposal(db: Session, challenger: User, proposal_id: str, formation, tactic, slots,
@@ -787,7 +795,8 @@ def play_proposal(db: Session, challenger: User, proposal_id: str, formation, ta
             credit_log.add(player, n, "1v1 (après les 10 packs du jour)")
             missions.daily_add(db, player, "after_cap_credits", n)
             credits_instead[player.pseudo] = n
-    loup = {challenger.pseudo: loup_credits(db, challenger, mascot_c), creator.pseudo: loup_credits(db, creator, mascot_d)}      # chaque équipe pour elle-même (compte aussi le match du jour)
+    howls = {}                                                   # le Loup qui hurle : {pseudo: lot} (module loup)
+    loup = {challenger.pseudo: loup_credits(db, challenger, mascot_c, howls), creator.pseudo: loup_credits(db, creator, mascot_d, howls)}      # chaque équipe pour elle-même (compte aussi le match du jour)
     ultra_to = []                                                # 20e, 40e, 60e… match 1v1 du jour d'un joueur : un pack ultra
     for player in (challenger, creator):
         n = missions.daily_count(db, player, "duel_matches")
@@ -800,8 +809,8 @@ def play_proposal(db: Session, challenger: User, proposal_id: str, formation, ta
             except Exception:
                 pass
     referee = {"challenger": referee_bid, "defender": bid_d, "winner": ref_winner, "bonus_pct": round(REFEREE_BONUS * 100) if ref_winner else 0}
-    lineups = {"challenger": _lineup_snapshot(side_c, fan_c, equip_c, mascot_c, ref_c, forms_c, loup[challenger.pseudo]),
-               "defender": {**_lineup_snapshot(side_d, fan_d, equip_d, mascot_d, ref_d, forms_d, loup[creator.pseudo]), "home_bonus_pct": round(HOME_BONUS * 100, 2)},
+    lineups = {"challenger": _lineup_snapshot(side_c, fan_c, equip_c, mascot_c, ref_c, forms_c, loup[challenger.pseudo], howl=howls.get(challenger.pseudo)),
+               "defender": {**_lineup_snapshot(side_d, fan_d, equip_d, mascot_d, ref_d, forms_d, loup[creator.pseudo], howl=howls.get(creator.pseudo)), "home_bonus_pct": round(HOME_BONUS * 100, 2)},
                **({"elo_loss_factor": loss_factor} if loss_factor != 1.0 else {}),          # (pendant un événement : gardé pour rejouer l'Elo à l'identique)
                "referee": referee,                                      # (enregistré avec la composition : visible dans le récap APRÈS le match)
                "stats": match_stats(side_c, side_d, events, xg_c, xg_d)}         # statistiques de fin de match (possession, tirs…)
@@ -849,6 +858,7 @@ def play_proposal(db: Session, challenger: User, proposal_id: str, formation, ta
         "gel_to": gel_to,                                              # joueurs dont les cartes n'ont pas perdu de forme (gel de fatigue)
         "ultra_every": ULTRA_EVERY_MATCHES,
         "loup_credits": {k: v for k, v in loup.items() if v},               # crédits rapportés par le Loup à ce match : {pseudo: crédits}
+        "loup_howls": howls,                                           # le Loup a hurlé : {pseudo: {kind, credits, label, full_moon}}
         "tactics": {"challenger": tactic, "defender": proposal.tactic,
                     "advantage": {"a": "challenger", "b": "defender"}.get(winner_tactic)},
         "referee": referee,

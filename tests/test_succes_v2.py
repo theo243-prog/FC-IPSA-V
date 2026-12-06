@@ -19,8 +19,8 @@ L = {l["id"]: l for l in P.LADDERS}
 print("1) LA LISTE DES SUCCÈS")
 new_ids = ["evolution", "niveau_max", "pronos", "scores_exacts", "minijeu", "electeur", "club", "club_difficile", "encheres", "echanges", "tournoi",
            "stars", "completion", "pass", "podiums", "numerotees"]
-ok(all(i in L for i in new_ids) and len(P.LADDERS) == 30, "16 nouveaux succès (30 au total)")
-ok(P.total_levels() == 108, "108 niveaux au total (47 avant)")
+ok(all(i in L for i in new_ids) and len(P.LADDERS) == 32, "16 nouveaux succès (30, puis 32 avec ceux du Loup en décembre 2026)")
+ok(P.total_levels() == 115, "115 niveaux au total (47 avant, 108 en novembre 2026)")
 ok(max(L["pronos"]["goals"]) == 5 and max(L["electeur"]["goals"]) == 5 and max(L["pass"]["goals"]) == 5 and max(L["podiums"]["goals"]) == 5, "pronostics, votes, Pass terminés et podiums : palier maximal 5")
 ok(L["packs"]["goals"] == [10, 50, 150, 500, 1500] and L["packs"]["master_at"] == 4 and L["doublons"]["goals"] == [10, 50, 200, 1000] and L["doublons"]["master_at"] == 3,
    "packs et doublons : un niveau de plus, le titre maître reste à l'ancien dernier niveau")

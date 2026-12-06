@@ -32,9 +32,12 @@ MASTER_TITLES = {
     "electeur": "Grand électeur", "club": "Bourreau du club", "club_difficile": "Terreur du club", "encheres": "Commissaire-priseur",
     "echanges": "Roi du troc", "tournoi": "Bête de tournoi", "stars": "Chasseur d'étoiles", "completion": "Le jeu est fini", "pass": "Abonné à vie",
     "podiums": "Habitué du podium", "numerotees": "Pièce de musée",
+    # le Loup (décembre 2026)
+    "meute": "Chef de meute", "hurleur": "Enfant de la lune",
 }
 BASE_TITLES = {"packs": "Ouvreur de packs", "legendaires": "Légendaire", "matchs": "Joueur 1v1", "serie": "Assidu",
-               "pronos": "Parieur", "club": "Adversaire du club", "club_difficile": "Téméraire", "pass": "Abonné", "podiums": "Médaillé", "completion": "Complétiste"}
+               "pronos": "Parieur", "club": "Adversaire du club", "club_difficile": "Téméraire", "pass": "Abonné", "podiums": "Médaillé", "completion": "Complétiste",
+               "meute": "Louveteau", "hurleur": "Hurleur"}
 # (id, nom, niveaux de succès au total)
 FRAMES = [("bronze", "Bronze", 5), ("argent", "Argent", 12), ("or", "Or", 20), ("diamant", "Diamant", 30), ("legende", "Légende", 40)]
 CHAMPION_FRAME = ("champion", "Champion de saison")

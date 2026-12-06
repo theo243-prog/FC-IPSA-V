@@ -53,7 +53,11 @@ print("3) LES TOURS SUIVANTS SANS REVENIR")
 fin = g["rounds"][1]["matches"][0]; w2 = m2["winner"]
 ok({fin["p1"]["pseudo"], fin["p2"]["pseudo"]} == {"a1", w2} and fin["submitted"] == [True, True], "finale a1 – %s : les deux équipes (validées une fois au tour d'avant) sont déjà prêtes" % w2)
 ok(TN.todo(db, U("a1")) is False and TN.todo(db, U(w2)) is False, "personne n'a besoin de revenir")
-c.post("/tournament/team", json=team("possession"), headers=H["a1"])
+from app import loup as LOUP
+LOUP.MOON_OVERRIDE, LOUP.HOWL_ENABLED = False, False
+wp = Player(name="Loup Tournoi", poste="MASCOTTE"); db.add(wp); db.flush(); wolf = Card(player_id=wp.id, tier=Tier.epique, vitesse=0, tir=0); db.add(wolf); db.flush()
+db.add(OwnedCard(user_id=U("a1").id, card_id=wolf.id, quantity=1)); db.commit()
+c.post("/tournament/team", json={**team("possession"), "mascot_card_id": wolf.id}, headers=H["a1"])
 e = db.query(TN.TournamentEntry).filter_by(user_id=U("a1").id).first(); db.refresh(e)
 ok('"possession"' in e.team_json, "a1 modifie son équipe du tournoi (tactique) à tout moment")
 at(2026, 11, 10, 12, 1); g = info("a1"); f = g["rounds"][1]["matches"][0]
@@ -61,6 +65,7 @@ ok(f["state"] == "done" and f["via"] == "play" and f["replay"] and g["phase"] ==
 rc = c.get("/tournament/matches/%s/recap" % f["id"]).json()
 side = "challenger" if rc["challenger"] == "a1" else "defender"
 ok(rc["lineups"][side]["tactic"] == "possession", "c'est bien la dernière version de l'équipe de a1 qui a joué (possession)")
+ok((rc["lineups"][side].get("mascot") or {}).get("credits_won") == 3, "le Loup épique de a1 lui rapporte 3 crédits au tournoi (depuis décembre 2026)")
 
 print("4) ÉQUIPE DEVENUE INVALIDE")
 ok(TN._prepare(db, U("a1"), {"formation": "1-2-1", "tactic": "pressing", "slots": [{"card_id": "inconnue", "slot_category": "GB"}] * 5}) is None, "une équipe enregistrée dont les cartes ne sont plus là ne joue pas (forfait, comme avant)")
