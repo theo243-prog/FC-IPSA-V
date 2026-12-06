@@ -1,72 +1,62 @@
 """
-La pièce cachée (branche `mini-jeux-credits`, 06/12/2026, demandé par Théo).
+La pièce cachée (branche `mini-jeux-credits`, 06/12/2026 ; vraiment cachée depuis la branche `piece-plus-cachee`, même jour, demandé par Théo :
+« pas juste sur le site devant nos yeux »).
 
-- Chaque jour (heure de Paris), à partir de APPEAR_HOUR (8 h), UNE pièce d'or est cachée quelque part sur le site, au même endroit
-  pour tout le monde. L'endroit est tiré au hasard (hasard du système, jamais calculable depuis le code public) parmi SPOTS et
-  enregistré (table `hidden_coins`, une ligne par jour).
+- Chaque jour (heure de Paris), à partir de APPEAR_HOUR (8 h), UNE pièce d'or est cachée À L'INTÉRIEUR d'un endroit qu'il faut ouvrir,
+  le même pour tout le monde, tiré au hasard (hasard du système, jamais calculable depuis le code public) et enregistré (table
+  `hidden_coins`, une ligne par jour). Sortes de cachettes (KINDS, avec leur poids) :
+    · « viewer:Nom|rareté » : la carte EN GRAND ÉCRAN (bouton 🔍 de la fiche) d'une carte précise (vrai joueur ou fan) ;
+    · « sheet:Nom|rareté »  : la FICHE d'une carte précise ;
+    · « profile:pseudo »    : le PROFIL d'un joueur du site (vrai compte qui a des cartes) ;
+    · « help:onglet »       : la fenêtre d'AIDE (bouton ?) d'un onglet ;
+    · « window:nom »        : une fenêtre ouverte par un bouton (Nouveautés, historique des crédits, Pass, historique des saisons, Mes stats 1v1).
+- INDICES (HINT_HOURS : 12 h, 16 h, 20 h) : de plus en plus précis (sorte d'endroit, puis rareté et poste / initiale du pseudo / onglet,
+  puis initiale du joueur ou longueur du pseudo), dans /me et sur la ligne de l'onglet Packs.
 - Le PREMIER qui la touche la gagne. Elle vaut de plus en plus au fil de la journée : VALUE_START à 8 h, + VALUE_PER_HOUR par heure
-  (calculé à la minute), VALUE_MAX au plus (100 crédits à 23 h). Celui qui la voit peut donc attendre… au risque qu'un autre la prenne.
-- Le site ne reçoit jamais l'endroit en clair : seulement une empreinte (sha256 du sel du jour et de l'endroit). Chaque cachette du site
-  calcule son empreinte et n'affiche la pièce que si elle correspond. Le serveur vérifie l'endroit au moment de la prise.
+  (calculé à la minute), VALUE_MAX au plus (100 crédits à 23 h).
+- Le site ne reçoit jamais l'endroit en clair : seulement une empreinte (sha256 « sel:cachette »). Quand on ouvre une fiche, une carte en
+  grand, un profil, une aide ou une fenêtre, le site calcule l'empreinte de CET endroit et n'affiche la pièce que si elle correspond.
+  Le serveur vérifie l'endroit au moment de la prise.
 - Trouvée : crédits (« Pièce cachée » dans l'historique), message du chat avec l'endroit, l'heure et le gain. Un compte de test peut la
   toucher pour essayer : il ne gagne rien et la pièce reste en place.
-- Admin : GET /admin/hidden-coin (pièce du jour, endroit, historique), POST /admin/hidden-coin-settings {paused?, move?}.
+- Admin : GET /admin/hidden-coin (pièce du jour, endroit, indices, historique), POST /admin/hidden-coin-settings {paused?, move?}.
 """
 import hashlib
 import json
-import os
 import random
 import secrets
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import Column, DateTime, Integer, String, update
 from sqlalchemy.orm import Session
 
-from . import chat, credit_log
+from . import chat, credit_log, game_logic
 from .common import require_admin
 from .database import Base, get_db
-from .models import AppSetting, User
+from .models import AppSetting, Card, OwnedCard, Player, User
 from .security import get_current_user
 
 router = APIRouter()
 
 APPEAR_HOUR = 8
 VALUE_START, VALUE_PER_HOUR, VALUE_MAX = 10, 6, 100
+HINT_HOURS = (12, 16, 20)                      # un indice de plus à ces heures-là
 SETTING = "hidden_coin"
-# Les cachettes (identifiant : ce qu'on écrit dans le chat une fois trouvée). Le site a la même liste (COIN_SPOTS dans index.html).
-SPOTS = {
-    "brand": "sous le logo du club",
-    "pack-actions": "sous le bouton d'ouverture des packs",
-    "pack-hero": "derrière le pack officiel",
-    "coll-intro": "dans le texte de la collection",
-    "coll-tools": "dans les outils de la collection",
-    "market-auction": "dans « Mettre une carte aux enchères »",
-    "market-offers": "dans « Offres d'achat pour tes cartes »",
-    "market-myoffers": "dans « Mes offres d'achat »",
-    "market-swaps": "dans les échanges de cartes",
-    "market-history": "dans l'historique des échanges",
-    "shop": "en haut du shop",
-    "classement": "en haut du classement",
-    "tournoi-rules": "dans les règles du tournoi",
-    "chat": "dans le chat du club",
-    "news-upcoming": "dans les prochains matchs",
-    "news-prono": "dans les pronostics",
-    "news-stats": "dans les stats des joueurs",
-    "duel-proposals": "dans la liste des défis 1v1",
-    "duel-club": "dans le défi du club",
-    "duel-board": "dans le classement Elo",
-    "duel-history": "dans les derniers matchs 1v1",
-    "footer": "en bas de la page",
-}
+KINDS = [("viewer", 35), ("sheet", 25), ("profile", 20), ("help", 10), ("window", 10)]
+CARD_TIERS = ("commune", "rare", "epique", "legendaire", "speciale")      # cartes qui existent pour tous (ni secrète, ni édition à venir…)
+HELPS = {"pack": "Packs", "collection": "Collection", "marche": "Marché", "shop": "Shop", "classement": "Classement", "actualite": "Actualité", "duels": "Matchs 1v1"}
+WINDOWS = {"changelog": "les Nouveautés (📜)", "credits": "l'historique de tes crédits (💰)", "pass": "le Pass de saison",
+           "seasons": "l'historique des saisons 1v1", "mystats": "« Mes stats 1v1 »"}
+TIER_LABELS = {"commune": "commune", "rare": "rare", "epique": "épique", "legendaire": "légendaire", "speciale": "spéciale"}
 RNG = random.SystemRandom()                    # (remplaçable dans les tests)
 
 
 class HiddenCoin(Base):
     __tablename__ = "hidden_coins"
     day = Column(String, primary_key=True)              # « AAAA-MM-JJ » (Paris)
-    spot = Column(String, nullable=False)
+    spot = Column(String, nullable=False)               # ex. « viewer:Mathis|rare », « profile:bob », « help:marche »
     salt = Column(String, nullable=False)
     found_by = Column(String, nullable=True)            # identifiant du joueur (vide : pas encore trouvée)
     found_pseudo = Column(String, nullable=True)
@@ -99,14 +89,103 @@ def fingerprint(salt: str, spot: str) -> str:
     return hashlib.sha256((salt + ":" + spot).encode("utf-8")).hexdigest()
 
 
+# --- Tirage de la cachette ---
+def _card_targets(db: Session) -> list:
+    rows = db.query(Card, Player).join(Player, Card.player_id == Player.id).all()
+    out = []
+    for card, p in rows:
+        tier = card.tier.value if hasattr(card.tier, "value") else str(card.tier)
+        if tier in CARD_TIERS and game_logic.card_kind(p) in ("joueur", "fan"):
+            out.append((p.name, tier))
+    return sorted(set(out))
+
+
+def _profile_targets(db: Session) -> list:
+    owners = {uid for (uid,) in db.query(OwnedCard.user_id).distinct().all()}
+    return sorted(u.pseudo for u in db.query(User).all() if not u.is_test and u.id in owners)
+
+
+def draw_spot(db: Session, avoid: str = None) -> str:
+    """Une cachette au hasard (jamais `avoid`). Une sorte sans cible possible est sautée."""
+    for _ in range(20):
+        kind = RNG.choices([k for k, _ in KINDS], weights=[w for _, w in KINDS])[0]
+        if kind in ("viewer", "sheet"):
+            pool = ["%s:%s|%s" % (kind, n, t) for n, t in _card_targets(db)]
+        elif kind == "profile":
+            pool = ["profile:" + p for p in _profile_targets(db)]
+        elif kind == "help":
+            pool = ["help:" + k for k in HELPS]
+        else:
+            pool = ["window:" + k for k in WINDOWS]
+        pool = [s for s in pool if s != avoid]
+        if pool:
+            return RNG.choice(pool)
+    return "window:changelog"
+
+
+def is_valid(spot: str) -> bool:
+    """Une cachette au format actuel (les toutes premières pièces étaient posées sur la page, sans « : »)."""
+    return ":" in (spot or "")
+
+
+# --- Descriptions et indices ---
+def _poste_label(db: Session, name: str) -> str:
+    p = db.query(Player).filter(Player.name == name).first()
+    if p is None:
+        return "joueur"
+    if game_logic.card_kind(p) == "fan":
+        return "fan"
+    poste = (p.poste or "").upper()
+    return {"GB": "gardien", "DEF": "défenseur", "MIL": "milieu", "MC": "milieu", "ATT": "attaquant"}.get(poste, "joueur")
+
+
+def describe(spot: str) -> str:
+    """Où était la pièce, en clair (annonce du chat, une fois trouvée)."""
+    kind, _, target = (spot or "").partition(":")
+    if kind in ("viewer", "sheet"):
+        name, _, tier = target.partition("|")
+        return ("dans la carte %s de %s en grand écran" if kind == "viewer" else "dans la fiche de la carte %s de %s") % (TIER_LABELS.get(tier, tier), name)
+    if kind == "profile":
+        return "dans le profil de %s" % target
+    if kind == "help":
+        return "dans l'aide de l'onglet %s" % HELPS.get(target, target)
+    if kind == "window":
+        return "dans " + WINDOWS.get(target, target)
+    return "sur le site"
+
+
+def hints_for(db: Session, spot: str) -> list:
+    """Les 3 indices, du plus vague au plus précis."""
+    kind, _, target = (spot or "").partition(":")
+    if kind in ("viewer", "sheet"):
+        name, _, tier = target.partition("|")
+        first = "Elle est dans une carte affichée en grand écran (bouton 🔍 d'une fiche)." if kind == "viewer" else "Elle est dans la fiche d'une carte (touche une carte)."
+        return [first, "C'est une carte %s d'un %s." % (TIER_LABELS.get(tier, tier), _poste_label(db, name)),
+                "Son nom commence par « %s »." % name[:1].upper()]
+    if kind == "profile":
+        return ["Elle est dans le profil d'un joueur du site (touche un pseudo).", "Son pseudo commence par « %s »." % target[:1].upper(),
+                "Son pseudo fait %d caractères et finit par « %s »." % (len(target), target[-1:])]
+    if kind == "help":
+        return ["Elle est dans une fenêtre d'aide (bouton « ? Aide »).", "C'est l'aide d'un onglet dont le nom commence par « %s »." % HELPS.get(target, target)[:1],
+                "C'est l'aide de l'onglet %s." % HELPS.get(target, target)]
+    return ["Elle est dans une fenêtre qu'on ouvre avec un bouton (pas un onglet).", "Une fenêtre en haut du site, ou dans l'onglet Packs ou 1v1.",
+            "C'est " + WINDOWS.get(target, target) + "."]
+
+
+def hints_now(db: Session, spot: str, t: datetime) -> list:
+    return [h for h, at in zip(hints_for(db, spot), HINT_HOURS) if t.hour >= at]
+
+
 def today_coin(db: Session, create: bool = True):
     """La pièce du jour (créée au premier accès après APPEAR_HOUR), ou None (pas encore l'heure, ou en pause)."""
     t = now_paris()
     if t.hour < APPEAR_HOUR or settings(db).get("paused"):
         return None
     day = t.date().isoformat(); row = db.get(HiddenCoin, day)
+    if row is not None and not row.found_by and not is_valid(row.spot):          # pièce d'un ancien format : on la recache
+        row.spot = draw_spot(db); row.salt = secrets.token_hex(8); db.commit()
     if row is None and create:
-        row = HiddenCoin(day=day, spot=RNG.choice(sorted(SPOTS)), salt=secrets.token_hex(8)); db.add(row)
+        row = HiddenCoin(day=day, spot=draw_spot(db), salt=secrets.token_hex(8)); db.add(row)
         try:
             db.commit()
         except Exception:
@@ -115,21 +194,24 @@ def today_coin(db: Session, create: bool = True):
 
 
 def state(db: Session) -> dict:
-    """Pour /me : de quoi afficher la pièce (empreinte seulement, jamais l'endroit tant qu'elle n'est pas trouvée)."""
+    """Pour /me : l'empreinte de la cachette (jamais l'endroit tant qu'elle n'est pas trouvée), la valeur et les indices déjà donnés."""
     t = now_paris(); row = today_coin(db)
     if row is None:
         return {"active": False, "appear_hour": APPEAR_HOUR, "paused": bool(settings(db).get("paused"))}
     out = {"active": True, "day": row.day, "appear_hour": APPEAR_HOUR, "value": value_at(t), "per_hour": VALUE_PER_HOUR, "max": VALUE_MAX}
     if row.found_by:
         out["found"] = {"pseudo": row.found_pseudo, "at": row.found_at.strftime("%H:%M") if row.found_at else None,
-                        "credits": row.credits, "where": SPOTS.get(row.spot, row.spot)}
+                        "credits": row.credits, "where": describe(row.spot)}
     else:
         out["h"] = fingerprint(row.salt, row.spot); out["s"] = row.salt
+        out["hints"] = hints_now(db, row.spot, t)
+        nxt = [h for h in HINT_HOURS if h > t.hour]
+        out["next_hint_hour"] = nxt[0] if nxt else None
     return out
 
 
 class ClaimRequest(BaseModel):
-    spot: str = Field(min_length=1, max_length=40)
+    spot: str = Field(min_length=1, max_length=200)
 
 
 @router.post("/coin/claim")
@@ -141,7 +223,7 @@ def claim(payload: ClaimRequest, user: User = Depends(get_current_user), db: Ses
         raise HTTPException(status_code=409, detail="Trop tard ! %s l'a trouvée à %s." % (row.found_pseudo, row.found_at.strftime("%H:%M") if row.found_at else "?"))
     if payload.spot != row.spot:
         raise HTTPException(status_code=400, detail="Pas de pièce ici")
-    t = now_paris(); value = value_at(t); where = SPOTS.get(row.spot, row.spot)
+    t = now_paris(); value = value_at(t); where = describe(row.spot)
     if user.is_test:                                   # compte de test : pour essayer, sans rien prendre aux joueurs
         return {"status": "test", "credits": 0, "value": value, "where": where, "message": "Compte de test : la pièce reste en place pour les joueurs."}
     res = db.execute(update(HiddenCoin).where(HiddenCoin.day == row.day, HiddenCoin.found_by.is_(None))
@@ -157,17 +239,17 @@ def claim(payload: ClaimRequest, user: User = Depends(get_current_user), db: Ses
 
 class CoinSettings(BaseModel):
     paused: bool = None
-    move: bool = False                  # déplace la pièce du jour (si personne ne l'a trouvée)
+    move: bool = False                  # recache la pièce du jour ailleurs (si personne ne l'a trouvée)
 
 
 @router.get("/admin/hidden-coin", dependencies=[Depends(require_admin)])
 def admin_coin(db: Session = Depends(get_db)):
     row = today_coin(db); t = now_paris()
     rows = db.query(HiddenCoin).order_by(HiddenCoin.day.desc()).limit(30).all()
-    return {"settings": settings(db), "now": t.strftime("%Y-%m-%d %H:%M"), "value_now": value_at(t), "spots": SPOTS,
-            "today": ({"day": row.day, "spot": row.spot, "where": SPOTS.get(row.spot), "found_by": row.found_pseudo,
+    return {"settings": settings(db), "now": t.strftime("%Y-%m-%d %H:%M"), "value_now": value_at(t), "hint_hours": list(HINT_HOURS),
+            "today": ({"day": row.day, "spot": row.spot, "where": describe(row.spot), "hints": hints_for(db, row.spot), "found_by": row.found_pseudo,
                        "found_at": row.found_at.strftime("%H:%M") if row.found_at else None, "credits": row.credits} if row else None),
-            "history": [{"day": r.day, "where": SPOTS.get(r.spot, r.spot), "found_by": r.found_pseudo,
+            "history": [{"day": r.day, "where": describe(r.spot), "found_by": r.found_pseudo,
                          "found_at": r.found_at.strftime("%H:%M") if r.found_at else None, "credits": r.credits} for r in rows]}
 
 
@@ -189,10 +271,17 @@ def admin_coin_settings(payload: CoinSettings, db: Session = Depends(get_db)):
             raise HTTPException(status_code=400, detail="Pas de pièce aujourd'hui (avant %d h, ou en pause)" % APPEAR_HOUR)
         if coin.found_by:
             raise HTTPException(status_code=400, detail="La pièce du jour a déjà été trouvée par %s" % coin.found_pseudo)
-        coin.spot = RNG.choice(sorted(s for s in SPOTS if s != coin.spot)); coin.salt = secrets.token_hex(8); db.commit()
-        moved = SPOTS[coin.spot]
+        coin.spot = draw_spot(db, avoid=coin.spot); coin.salt = secrets.token_hex(8); db.commit()
+        moved = describe(coin.spot)
     return {"status": "ok", "settings": st, "moved_to": moved}
 
 
 def on_user_deleted(db: Session, user_id: str) -> None:
     db.query(HiddenCoin).filter_by(found_by=user_id).update({"found_by": "(compte supprimé)"}, synchronize_session=False)       # la pièce reste prise
+    try:                                            # la pièce du jour était dans son profil : on la recache ailleurs
+        u = db.get(User, user_id)
+        row = today_coin(db, create=False)
+        if u is not None and row is not None and not row.found_by and row.spot == "profile:" + u.pseudo:
+            row.spot = draw_spot(db, avoid=row.spot); row.salt = secrets.token_hex(8)
+    except Exception:
+        pass
