@@ -5282,16 +5282,16 @@
   // Elle n'est jamais sur la page elle-même : seulement À L'INTÉRIEUR d'une fiche de carte, d'une carte en grand écran, d'un profil,
   // d'une aide ou d'une fenêtre. Le site ne sait rien de la cachette : à chaque ouverture, il demande au serveur si elle est là (/coin/check).
   const coinChecked = new Map();                       // « jour|endroit » → réponse du serveur (un endroit n'est demandé qu'une fois)
-  let coinStopDay = null;                              // limite du jour atteinte : on ne demande plus
+  let coinStopDay = null;                              // « jour|indices » où la limite a été atteinte : on ne demande plus jusqu'au prochain indice
   async function coinTry(key, host){
     try {
       const c = meInfo && meInfo.coin;
-      if (!host || !c || !c.active || c.found || coinStopDay === c.day) return;
+      if (!host || !c || !c.active || c.found || coinStopDay === c.day + '|' + (c.hints || []).length) return;     // la limite se recharge au prochain indice
       const k = c.day + '|' + key;
       let r = coinChecked.get(k);
       if (!r) {
         try { r = await api('/coin/check', { method: 'POST', body: JSON.stringify({ spot: key }) }); }
-        catch(e) { if (e.status === 429 || /fouillé|Doucement/.test(e.message || '')) { if (!/Doucement/.test(e.message || '')) coinStopDay = c.day; toast('🪙 ' + e.message); } return; }
+        catch(e) { if (e.status === 429 || /fouillé|Doucement/.test(e.message || '')) { if (!/Doucement/.test(e.message || '')) coinStopDay = c.day + '|' + (c.hints || []).length; toast('🪙 ' + e.message); } return; }
         coinChecked.set(k, r);
       }
       if (!r.here || !host.isConnected || host.querySelector('.hidden-coin')) return;

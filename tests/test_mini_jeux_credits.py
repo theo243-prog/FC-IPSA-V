@@ -153,24 +153,30 @@ os.environ["FC_FAKE_NOW"] = "2026-12-09T09:00:00"
 db.add(HC.HiddenCoin(day="2026-12-09", spot="window:pass", salt="x")); db.commit()
 ok(sum(1 for k in range(HC.CHECKS_PER_MINUTE + 3) if c.post("/coin/check", json={"spot": "help:x%d" % k}, headers=H["dan"]).status_code == 429) == 3,
    "plus de %d endroits en une minute : « doucement » (429)" % HC.CHECKS_PER_MINUTE)
+ok(HC.check_limits(DT(2026, 12, 9, 9, 0)) == (150, 250) and HC.check_limits(DT(2026, 12, 9, 12, 0)) == (250, 400) and HC.check_limits(DT(2026, 12, 9, 20, 30)) == (450, 700),
+   "limite par compte et par adresse : 150 / 250 avant le 1er indice, +100 / +150 à chaque indice")
 codes = []
-for k in range(HC.CHECKS_PER_DAY + 5):
-    os.environ["FC_FAKE_NOW"] = "2026-12-09T%02d:%02d:00" % (10 + k // 60, k % 60)
+for k in range(150 + 5):                                         # une fiche toutes les 3 s, de 10 h à 10 h 08 : sous la limite par minute
+    os.environ["FC_FAKE_NOW"] = (DT(2026, 12, 9, 10, 0) + timedelta(seconds=3 * k)).isoformat()
     codes.append(c.post("/coin/check", json={"spot": "help:y%d" % k}, headers=H["dan"]).status_code)
-n_ok = HC.CHECKS_PER_DAY - HC.CHECKS_PER_MINUTE
-ok(codes[:n_ok] == [200] * n_ok and set(codes[n_ok:]) == {429}, "au plus %d endroits fouillés par jour et par compte" % HC.CHECKS_PER_DAY)
-ok(c.post("/coin/check", json={"spot": "window:pass"}, headers=H["dan"]).status_code == 429 and c.post("/coin/claim", json={"spot": "window:pass"}, headers=H["dan"]).status_code == 400,
-   "limite atteinte : même la bonne cachette ne se montre plus (impossible de tout essayer)")
+n_ok = 150 - HC.CHECKS_PER_MINUTE
+ok(codes[:n_ok] == [200] * n_ok and set(codes[n_ok:]) == {429}, "avant le 1er indice : au plus 150 endroits fouillés par compte")
+r = c.post("/coin/check", json={"spot": "window:pass"}, headers=H["dan"])
+ok(r.status_code == 429 and "12 h" in r.json()["detail"] and c.post("/coin/claim", json={"spot": "window:pass"}, headers=H["dan"]).status_code == 400,
+   "limite atteinte : même la bonne cachette ne se montre plus, jusqu'au prochain indice (12 h)")
+os.environ["FC_FAKE_NOW"] = "2026-12-09T12:05:00"
+ok(c.post("/coin/check", json={"spot": "window:pass"}, headers=H["dan"]).json()["here"] is True, "au 1er indice, la limite se recharge (+100)")
 ok(c.post("/coin/check", json={"spot": "help:y0"}, headers=H["dan"]).status_code == 200, "un endroit déjà fouillé ne compte pas une 2e fois")
-HC.CHECKS_PER_IP, old_ip = 3, HC.CHECKS_PER_IP
+HC.CHECKS_IP_BASE, old_ip = 3, HC.CHECKS_IP_BASE
+os.environ["FC_FAKE_NOW"] = "2026-12-09T10:30:00"
 ip = {"X-Forwarded-For": "9.9.9.9"}
 codes = [c.post("/coin/check", json={"spot": "help:z%d" % k}, headers={**H[p], **ip}).status_code for k, p in enumerate(("ana", "bob", "testeur", "ana"))]
 ok(codes == [200, 200, 200, 429], "plusieurs comptes sur la même adresse : limite commune")
-HC.CHECKS_PER_IP = old_ip
+HC.CHECKS_IP_BASE = old_ip
 H["neuf"] = mk("neuf")
 ok(c.post("/coin/check", json={"spot": "window:pass"}, headers=H["neuf"]).json() == {"here": False}, "compte créé il y a moins de 24 h : la pièce ne se montre pas")
 a = c.get("/admin/hidden-coin", headers=ADMIN).json()
-ok(a["checks_today"][0]["pseudo"] == "dan" and a["checks_today"][0]["checks"] == HC.CHECKS_PER_DAY, "admin : les comptes qui fouillent le plus aujourd'hui")
+ok(a["checks_today"][0]["pseudo"] == "dan" and a["checks_today"][0]["checks"] == 151, "admin : les comptes qui fouillent le plus aujourd'hui")
 os.environ["FC_FAKE_NOW"] = "2026-12-08T09:00:00"; HC.RNG = random.SystemRandom()
 db.add(HC.HiddenCoin(day="2026-12-08", spot="brand", salt="x")); db.commit()
 ok(c.get("/me", headers=H["cleo"]).json()["coin"].get("found") is None and HC.is_valid((db.expire_all(), db.get(HC.HiddenCoin, "2026-12-08"))[1].spot), "une pièce de l'ancien format (sur la page) est recachée")
