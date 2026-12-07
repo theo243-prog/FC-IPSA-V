@@ -101,6 +101,9 @@ GL.today_paris = real_today
 
 print("4) LA PIÈCE CACHÉE")
 from datetime import datetime as DT
+for u in db.query(User).all():                                   # comptes de plus de 24 h (un compte trop jeune ne trouve pas la pièce)
+    u.created_at = DT(2026, 11, 1)
+db.commit()
 os.environ["FC_FAKE_NOW"] = "2026-12-07T07:30:00"
 ok(HC.state(db)["active"] is False and c.post("/coin/claim", json={"spot": "help:pack"}, headers=H["bob"]).status_code == 400, "avant 8 h : pas de pièce")
 ok([HC.value_at(DT(2026, 12, 7, h, m)) for h, m in ((7, 59), (8, 0), (11, 59), (12, 0), (15, 59), (16, 0), (19, 59), (20, 0), (23, 50))] == [0, 300, 300, 200, 200, 100, 100, 50, 50],
@@ -123,12 +126,17 @@ os.environ["FC_FAKE_NOW"] = "2026-12-07T11:00:00"
 me = c.get("/me", headers=H["bob"]).json()["coin"]
 row = db.get(HC.HiddenCoin, "2026-12-07"); db.refresh(row)
 ok(me["value"] == 300 and me["next_value"] == 200 and me["next_hint_hour"] == 12 and me["max"] == 300 and me["min"] == 50, "/me : 300 crédits à 11 h, 200 au prochain indice (12 h)")
-ok(me["active"] and row.spot == spots["viewer"] and name not in json.dumps(me, ensure_ascii=False) and me["h"] == HC.fingerprint(me["s"], row.spot), "/me : seulement l'empreinte de la cachette, rien sur la carte")
+ok(me["active"] and row.spot == spots["viewer"] and name not in json.dumps(me, ensure_ascii=False) and "h" not in me and "s" not in me and row.spot not in json.dumps(me, ensure_ascii=False), "/me : rien sur la cachette (ni l'endroit, ni empreinte)")
 ok(me["hints"] == [] and me["next_hint_hour"] == 12, "avant midi : aucun indice, le premier à 12 h")
 os.environ["FC_FAKE_NOW"] = "2026-12-07T16:30:00"
 me = c.get("/me", headers=H["cleo"]).json()["coin"]
-ok(len(me["hints"]) == 2 and me["next_hint_hour"] == 20 and me["h"] == HC.fingerprint(me["s"], row.spot), "à 16 h 30 : 2 indices ; la même cachette pour tout le monde")
+ok(len(me["hints"]) == 2 and me["next_hint_hour"] == 20, "à 16 h 30 : 2 indices")
 ok(c.post("/coin/claim", json={"spot": spots["sheet"]}, headers=H["bob"]).status_code == 400, "mauvaise cachette : « Pas de pièce ici »")
+ok(c.post("/coin/claim", json={"spot": row.spot}, headers=H["bob"]).status_code == 400, "la bonne cachette SANS l'avoir ouverte (/coin/check) : refusée, la prise ne sert pas à deviner")
+ok(c.post("/coin/check", json={"spot": spots["sheet"]}, headers=H["bob"]).json() == {"here": False}, "ouvrir un mauvais endroit : pas de pièce")
+r = c.post("/coin/check", json={"spot": row.spot}, headers=H["bob"]).json()
+ok(r["here"] is True and 4 <= r["left"] < 90 and 8 <= r["top"] < 88, "ouvrir le bon endroit : la pièce s'y montre, à une place donnée par le serveur")
+c.post("/coin/check", json={"spot": row.spot}, headers=H["testeur"])
 r = c.post("/coin/claim", json={"spot": row.spot}, headers=H["testeur"]).json()
 ok(r["status"] == "test" and r["credits"] == 0 and not db.get(HC.HiddenCoin, "2026-12-07").found_by, "compte de test : il la voit, ne gagne rien, elle reste en place")
 cr0 = U("bob").credits; n0 = db.query(CH.ChatMessage).count()
@@ -136,14 +144,38 @@ r = c.post("/coin/claim", json={"spot": row.spot}, headers=H["bob"]).json()
 ok(r["status"] == "ok" and r["credits"] == 100 and U("bob").credits == cr0 + 100, "le premier qui la touche gagne 100 crédits (16 h 30, après le 2e indice)")
 msgs = [m.text for m in db.query(CH.ChatMessage).order_by(CH.ChatMessage.id).all()[n0:]]
 ok(len(msgs) == 1 and "bob" in msgs[0] and "grand écran" in msgs[0] and name in msgs[0] and "+100" in msgs[0], "annonce dans le chat : qui, où (%s), combien" % HC.describe(row.spot))
+c.post("/coin/check", json={"spot": row.spot}, headers=H["cleo"])
 ok(c.post("/coin/claim", json={"spot": row.spot}, headers=H["cleo"]).status_code == 409, "le suivant : trop tard (409)")
 me = c.get("/me", headers=H["cleo"]).json()["coin"]
 ok(me["found"]["pseudo"] == "bob" and me["found"]["credits"] == 100 and "h" not in me and "hints" not in me, "/me : trouvée par bob, plus d'empreinte ni d'indice")
+print("4b) LA PIÈCE CACHÉE : ANTI-TRICHE")
+os.environ["FC_FAKE_NOW"] = "2026-12-09T09:00:00"
+db.add(HC.HiddenCoin(day="2026-12-09", spot="window:pass", salt="x")); db.commit()
+ok(sum(1 for k in range(HC.CHECKS_PER_MINUTE + 3) if c.post("/coin/check", json={"spot": "help:x%d" % k}, headers=H["dan"]).status_code == 429) == 3,
+   "plus de %d endroits en une minute : « doucement » (429)" % HC.CHECKS_PER_MINUTE)
+codes = []
+for k in range(HC.CHECKS_PER_DAY + 5):
+    os.environ["FC_FAKE_NOW"] = "2026-12-09T%02d:%02d:00" % (10 + k // 60, k % 60)
+    codes.append(c.post("/coin/check", json={"spot": "help:y%d" % k}, headers=H["dan"]).status_code)
+n_ok = HC.CHECKS_PER_DAY - HC.CHECKS_PER_MINUTE
+ok(codes[:n_ok] == [200] * n_ok and set(codes[n_ok:]) == {429}, "au plus %d endroits fouillés par jour et par compte" % HC.CHECKS_PER_DAY)
+ok(c.post("/coin/check", json={"spot": "window:pass"}, headers=H["dan"]).status_code == 429 and c.post("/coin/claim", json={"spot": "window:pass"}, headers=H["dan"]).status_code == 400,
+   "limite atteinte : même la bonne cachette ne se montre plus (impossible de tout essayer)")
+ok(c.post("/coin/check", json={"spot": "help:y0"}, headers=H["dan"]).status_code == 200, "un endroit déjà fouillé ne compte pas une 2e fois")
+HC.CHECKS_PER_IP, old_ip = 3, HC.CHECKS_PER_IP
+ip = {"X-Forwarded-For": "9.9.9.9"}
+codes = [c.post("/coin/check", json={"spot": "help:z%d" % k}, headers={**H[p], **ip}).status_code for k, p in enumerate(("ana", "bob", "testeur", "ana"))]
+ok(codes == [200, 200, 200, 429], "plusieurs comptes sur la même adresse : limite commune")
+HC.CHECKS_PER_IP = old_ip
+H["neuf"] = mk("neuf")
+ok(c.post("/coin/check", json={"spot": "window:pass"}, headers=H["neuf"]).json() == {"here": False}, "compte créé il y a moins de 24 h : la pièce ne se montre pas")
+a = c.get("/admin/hidden-coin", headers=ADMIN).json()
+ok(a["checks_today"][0]["pseudo"] == "dan" and a["checks_today"][0]["checks"] == HC.CHECKS_PER_DAY, "admin : les comptes qui fouillent le plus aujourd'hui")
 os.environ["FC_FAKE_NOW"] = "2026-12-08T09:00:00"; HC.RNG = random.SystemRandom()
 db.add(HC.HiddenCoin(day="2026-12-08", spot="brand", salt="x")); db.commit()
 ok(c.get("/me", headers=H["cleo"]).json()["coin"].get("found") is None and HC.is_valid((db.expire_all(), db.get(HC.HiddenCoin, "2026-12-08"))[1].spot), "une pièce de l'ancien format (sur la page) est recachée")
 a = c.get("/admin/hidden-coin", headers=ADMIN).json()
-ok(a["today"]["day"] == "2026-12-08" and len(a["today"]["hints"]) == 3 and a["history"][1]["found_by"] == "bob", "admin : la pièce du jour, ses indices et l'historique")
+ok(a["today"]["day"] == "2026-12-08" and len(a["today"]["hints"]) == 3 and any(h["found_by"] == "bob" for h in a["history"]), "admin : la pièce du jour, ses indices et l'historique")
 before = db.get(HC.HiddenCoin, "2026-12-08").spot
 r = c.post("/admin/hidden-coin-settings", json={"move": True}, headers=ADMIN).json(); db.expire_all()
 ok(db.get(HC.HiddenCoin, "2026-12-08").spot != before and r["moved_to"], "admin : recacher la pièce du jour")

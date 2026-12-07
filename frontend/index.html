@@ -3007,7 +3007,7 @@
   })();
 
   // ---------- Numéro de version : « Site » (cette page) et « Serveur » doivent afficher le MÊME numéro ----------
-  const SITE_VERSION = '2026.12.07.2';
+  const SITE_VERSION = '2026.12.07.3';
   (async function showVersions(){
     const el = document.getElementById('siteVersionText'); if (!el) return;
     let srv = null; try { srv = (await (await fetch(API_BASE + '/version')).json()).version; } catch(e) { srv = null; }
@@ -5280,16 +5280,24 @@
   }
   // ---------- La pièce cachée (module hidden_coin) ----------
   // Elle n'est jamais sur la page elle-même : seulement À L'INTÉRIEUR d'une fiche de carte, d'une carte en grand écran, d'un profil,
-  // d'une aide ou d'une fenêtre. Le serveur n'envoie que l'empreinte (sha256 « sel:cachette ») : à chaque ouverture, on calcule celle de l'endroit.
+  // d'une aide ou d'une fenêtre. Le site ne sait rien de la cachette : à chaque ouverture, il demande au serveur si elle est là (/coin/check).
+  const coinChecked = new Map();                       // « jour|endroit » → réponse du serveur (un endroit n'est demandé qu'une fois)
+  let coinStopDay = null;                              // limite du jour atteinte : on ne demande plus
   async function coinTry(key, host){
     try {
       const c = meInfo && meInfo.coin;
-      if (!host || !c || !c.active || c.found || !c.h || !window.crypto || !crypto.subtle) return;
-      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(c.s + ':' + key));
-      if (Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('') !== c.h || host.querySelector('.hidden-coin')) return;
+      if (!host || !c || !c.active || c.found || coinStopDay === c.day) return;
+      const k = c.day + '|' + key;
+      let r = coinChecked.get(k);
+      if (!r) {
+        try { r = await api('/coin/check', { method: 'POST', body: JSON.stringify({ spot: key }) }); }
+        catch(e) { if (e.status === 429 || /fouillé|Doucement/.test(e.message || '')) { if (!/Doucement/.test(e.message || '')) coinStopDay = c.day; toast('🪙 ' + e.message); } return; }
+        coinChecked.set(k, r);
+      }
+      if (!r.here || !host.isConnected || host.querySelector('.hidden-coin')) return;
       if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
       const b = document.createElement('button'); b.type = 'button'; b.className = 'hidden-coin'; b.setAttribute('aria-label', 'Pièce');
-      b.style.left = (4 + parseInt(c.h.slice(0, 2), 16) % 86) + '%'; b.style.top = (8 + parseInt(c.h.slice(2, 4), 16) % 80) + '%';
+      b.style.left = r.left + '%'; b.style.top = r.top + '%';
       ['click', 'pointerdown', 'mousedown'].forEach(t => b.addEventListener(t, ev => { ev.stopPropagation(); if (t === 'click') { ev.preventDefault(); claimCoin(key, b); } }, true));
       host.appendChild(b);
     } catch(e) { /* jamais bloquant */ }
