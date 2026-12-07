@@ -8,6 +8,8 @@ Ces textes sont publics : rien d'interne ni de réservé à l'administration.
 """
 
 ENTRIES = [
+    {"id": "2026-12-piece-valeur", "date": "2026-12-07", "category": "économie", "title": "🪙 La pièce cachée vaut plus cher",
+     "text": "Chaque matin, la pièce cachée vaut maintenant 300 crédits ! Mais elle perd de la valeur à chaque indice : 200 après celui de 12 h, 100 après celui de 16 h, 50 après celui de 20 h. À toi de la trouver avant les autres… et avant les indices."},
     {"id": "2026-12-tickets-gratter", "date": "2026-12-06", "category": "économie", "title": "🎟️ Tickets à gratter",
      "text": "Après chaque match 1v1, tu reçois un ticket à gratter (5 par jour). Trois symboles identiques, et tu gagnes jusqu'à 100 crédits !"},
     {"id": "2026-12-piece-cachee", "date": "2026-12-06", "category": "économie", "title": "🪙 La pièce cachée",

@@ -3007,7 +3007,7 @@
   })();
 
   // ---------- Numéro de version : « Site » (cette page) et « Serveur » doivent afficher le MÊME numéro ----------
-  const SITE_VERSION = '2026.12.07.1';
+  const SITE_VERSION = '2026.12.07.2';
   (async function showVersions(){
     const el = document.getElementById('siteVersionText'); if (!el) return;
     let srv = null; try { srv = (await (await fetch(API_BASE + '/version')).json()).version; } catch(e) { srv = null; }
@@ -5309,7 +5309,7 @@
     el.hidden = false;
     if (!c.active) el.innerHTML = '🪙 <b>La pièce cachée</b> réapparaît à ' + c.appear_hour + ' h quelque part sur le site. Le premier qui la touche la gagne !';
     else if (c.found) el.innerHTML = '🪙 La pièce du jour a été trouvée par ' + pseudoLink(c.found.pseudo) + ' à ' + escapeHtml(c.found.at || '?') + ', ' + escapeHtml(c.found.where) + ' (+' + c.found.credits + ' crédits). Prochaine pièce demain à ' + c.appear_hour + ' h.';
-    else el.innerHTML = '🪙 <b>Une pièce d\'or est cachée quelque part dans le site</b> : dans une fiche, une carte en grand, un profil, une aide ou une fenêtre… Elle vaut <b>' + c.value + ' crédits</b> en ce moment (+' + c.per_hour + ' par heure, ' + c.max + ' au plus). Le premier qui la touche la gagne.' +
+    else el.innerHTML = '🪙 <b>Une pièce d\'or est cachée quelque part dans le site</b> : dans une fiche, une carte en grand, un profil, une aide ou une fenêtre… Elle vaut <b>' + c.value + ' crédits</b> en ce moment' + (c.next_value != null ? ', plus que ' + c.next_value + ' au prochain indice' : '') + ' : elle baisse à chaque indice. Le premier qui la touche la gagne.' +
       ((c.hints || []).length ? '<ul class="coin-hints">' + c.hints.map(h => '<li>🔎 ' + escapeHtml(h) + '</li>').join('') + '</ul>' : '') +
       (c.next_hint_hour ? '<small class="muted">' + ((c.hints || []).length ? 'Indice suivant' : 'Premier indice') + ' à ' + c.next_hint_hour + ' h.</small>' : '');
   }

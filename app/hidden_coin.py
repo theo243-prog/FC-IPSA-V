@@ -12,8 +12,8 @@ La pièce cachée (branche `mini-jeux-credits`, 06/12/2026 ; vraiment cachée de
     · « window:nom »        : une fenêtre ouverte par un bouton (Nouveautés, historique des crédits, Pass, historique des saisons, Mes stats 1v1).
 - INDICES (HINT_HOURS : 12 h, 16 h, 20 h) : de plus en plus précis (sorte d'endroit, puis rareté et poste / initiale du pseudo / onglet,
   puis initiale du joueur ou longueur du pseudo), dans /me et sur la ligne de l'onglet Packs.
-- Le PREMIER qui la touche la gagne. Elle vaut de plus en plus au fil de la journée : VALUE_START à 8 h, + VALUE_PER_HOUR par heure
-  (calculé à la minute), VALUE_MAX au plus (100 crédits à 23 h).
+- Le PREMIER qui la touche la gagne. Elle vaut de MOINS en moins à chaque indice (VALUES, depuis le 07/12/2026, demandé par Théo) :
+  300 crédits avant le 1er indice, 200 après le 1er, 100 après le 2e, 50 après le dernier (avant : 10 à 8 h, +6 par heure, 100 au plus).
 - Le site ne reçoit jamais l'endroit en clair : seulement une empreinte (sha256 « sel:cachette »). Quand on ouvre une fiche, une carte en
   grand, un profil, une aide ou une fenêtre, le site calcule l'empreinte de CET endroit et n'affiche la pièce que si elle correspond.
   Le serveur vérifie l'endroit au moment de la prise.
@@ -41,7 +41,7 @@ from .security import get_current_user
 router = APIRouter()
 
 APPEAR_HOUR = 8
-VALUE_START, VALUE_PER_HOUR, VALUE_MAX = 10, 6, 100
+VALUES = (300, 200, 100, 50)                   # valeur selon le nombre d'indices déjà donnés (0, 1, 2, 3)
 HINT_HOURS = (12, 16, 20)                      # un indice de plus à ces heures-là
 SETTING = "hidden_coin"
 KINDS = [("viewer", 35), ("sheet", 25), ("profile", 20), ("help", 10), ("window", 10)]
@@ -78,11 +78,10 @@ def settings(db: Session) -> dict:
 
 
 def value_at(t: datetime) -> int:
-    """Valeur de la pièce à une heure de Paris (0 avant APPEAR_HOUR)."""
+    """Valeur de la pièce à une heure de Paris (0 avant APPEAR_HOUR) : elle baisse à chaque indice donné."""
     if t.hour < APPEAR_HOUR:
         return 0
-    hours = (t.hour - APPEAR_HOUR) + t.minute / 60
-    return min(VALUE_MAX, VALUE_START + int(hours * VALUE_PER_HOUR))
+    return VALUES[min(sum(1 for h in HINT_HOURS if t.hour >= h), len(VALUES) - 1)]
 
 
 def fingerprint(salt: str, spot: str) -> str:
@@ -198,7 +197,7 @@ def state(db: Session) -> dict:
     t = now_paris(); row = today_coin(db)
     if row is None:
         return {"active": False, "appear_hour": APPEAR_HOUR, "paused": bool(settings(db).get("paused"))}
-    out = {"active": True, "day": row.day, "appear_hour": APPEAR_HOUR, "value": value_at(t), "per_hour": VALUE_PER_HOUR, "max": VALUE_MAX}
+    out = {"active": True, "day": row.day, "appear_hour": APPEAR_HOUR, "value": value_at(t), "max": VALUES[0], "min": VALUES[-1]}
     if row.found_by:
         out["found"] = {"pseudo": row.found_pseudo, "at": row.found_at.strftime("%H:%M") if row.found_at else None,
                         "credits": row.credits, "where": describe(row.spot)}
@@ -207,6 +206,7 @@ def state(db: Session) -> dict:
         out["hints"] = hints_now(db, row.spot, t)
         nxt = [h for h in HINT_HOURS if h > t.hour]
         out["next_hint_hour"] = nxt[0] if nxt else None
+        out["next_value"] = value_at(t.replace(hour=nxt[0], minute=0)) if nxt else None   # ce qu'elle vaudra au prochain indice
     return out
 
 
