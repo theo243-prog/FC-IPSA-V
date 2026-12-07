@@ -14,8 +14,8 @@ La pièce cachée (branche `mini-jeux-credits`, 06/12/2026 ; vraiment cachée de
   puis initiale du joueur ou longueur du pseudo), dans /me et sur la ligne de l'onglet Packs.
 - Le PREMIER qui la touche la gagne. Elle vaut de MOINS en moins à chaque indice (VALUES, depuis le 07/12/2026, demandé par Théo) :
   300 crédits avant le 1er indice, 200 après le 1er, 100 après le 2e, 50 après le dernier (avant : 10 à 8 h, +6 par heure, 100 au plus).
-- Le site ne reçoit jamais l'endroit en clair : seulement une empreinte (sha256 « sel:cachette »). Quand on ouvre une fiche, une carte en
-  grand, un profil, une aide ou une fenêtre, le site calcule l'empreinte de CET endroit et n'affiche la pièce que si elle correspond.
+- Le site ne reçoit RIEN sur l'endroit : quand on ouvre une fiche, une carte en grand, un profil, une aide ou une fenêtre, il demande
+  au serveur (POST /coin/check) si la pièce est là, dans une limite d'endroits fouillés (voir CHECKS_BASE, rechargée à chaque indice).
   Le serveur vérifie l'endroit au moment de la prise.
 - Trouvée : crédits (« Pièce cachée » dans l'historique), message du chat avec l'endroit, l'heure et le gain. Un compte de test peut la
   toucher pour essayer : il ne gagne rien et la pièce reste en place.
@@ -25,11 +25,11 @@ import hashlib
 import json
 import random
 import secrets
-from datetime import datetime
+from datetime import datetime, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import Column, DateTime, Integer, String, update
+from sqlalchemy import Column, DateTime, Integer, String, UniqueConstraint, func, update
 from sqlalchemy.orm import Session
 
 from . import chat, credit_log, game_logic
@@ -51,6 +51,15 @@ WINDOWS = {"changelog": "les Nouveautés (📜)", "credits": "l'historique de te
            "seasons": "l'historique des saisons 1v1", "mystats": "« Mes stats 1v1 »"}
 TIER_LABELS = {"commune": "commune", "rare": "rare", "epique": "épique", "legendaire": "légendaire", "speciale": "spéciale"}
 RNG = random.SystemRandom()                    # (remplaçable dans les tests)
+# Anti-triche (branche piece-anti-triche, 07/12/2026) : le navigateur ne sait RIEN de la cachette. À chaque ouverture d'un endroit,
+# il demande au serveur (POST /coin/check) ; un endroit fouillé compte une fois par jour, dans une limite par compte, par adresse et par minute.
+# Avant, /me envoyait l'empreinte sha256 « sel:cachette » : avec quelques centaines d'endroits possibles, un script la retrouvait en une seconde.
+# La limite du jour se RECHARGE à chaque indice (décidé avec Théo : un joueur qui ouvre toutes ses cartes à la suite ne doit pas être bloqué ;
+# avant midi, quand la pièce vaut le plus, un script ne peut pas tout essayer ; après les indices, il reste peu d'endroits possibles).
+CHECKS_BASE, CHECKS_PER_HINT = 150, 100        # par compte : 150 avant le 1er indice, puis +100 à chaque indice (250, 350, 450)
+CHECKS_IP_BASE, CHECKS_IP_PER_HINT = 250, 150  # par adresse, tous comptes confondus (plusieurs comptes sur le même appareil)
+CHECKS_PER_MINUTE = 30                         # par compte (une fiche toutes les 2 secondes)
+MIN_ACCOUNT_HOURS = 24                         # un compte plus jeune ne peut pas trouver la pièce (comptes créés pour fouiller)
 
 
 class HiddenCoin(Base):
@@ -62,6 +71,18 @@ class HiddenCoin(Base):
     found_pseudo = Column(String, nullable=True)
     found_at = Column(DateTime, nullable=True)          # heure de Paris
     credits = Column(Integer, nullable=True)
+
+
+class CoinCheck(Base):
+    """Un endroit fouillé par un joueur un jour donné (gardé quelques jours, pour les limites et l'administration)."""
+    __tablename__ = "hidden_coin_checks"
+    __table_args__ = (UniqueConstraint("day", "user_id", "spot", name="uq_coin_check"),)
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    day = Column(String, nullable=False, index=True)
+    user_id = Column(String, nullable=False, index=True)
+    ip = Column(String, nullable=True)
+    spot = Column(String, nullable=False)
+    at = Column(DateTime, nullable=False)              # heure de Paris
 
 
 def now_paris() -> datetime:
@@ -193,7 +214,7 @@ def today_coin(db: Session, create: bool = True):
 
 
 def state(db: Session) -> dict:
-    """Pour /me : l'empreinte de la cachette (jamais l'endroit tant qu'elle n'est pas trouvée), la valeur et les indices déjà donnés."""
+    """Pour /me : rien sur la cachette (seul le serveur la connaît), la valeur et les indices déjà donnés."""
     t = now_paris(); row = today_coin(db)
     if row is None:
         return {"active": False, "appear_hour": APPEAR_HOUR, "paused": bool(settings(db).get("paused"))}
@@ -202,7 +223,6 @@ def state(db: Session) -> dict:
         out["found"] = {"pseudo": row.found_pseudo, "at": row.found_at.strftime("%H:%M") if row.found_at else None,
                         "credits": row.credits, "where": describe(row.spot)}
     else:
-        out["h"] = fingerprint(row.salt, row.spot); out["s"] = row.salt
         out["hints"] = hints_now(db, row.spot, t)
         nxt = [h for h in HINT_HOURS if h > t.hour]
         out["next_hint_hour"] = nxt[0] if nxt else None
@@ -214,6 +234,61 @@ class ClaimRequest(BaseModel):
     spot: str = Field(min_length=1, max_length=200)
 
 
+def _client_ip(request: Request) -> str:
+    try:
+        from .admin_attempts import client_ip
+        return client_ip(request)
+    except Exception:
+        return "?"
+
+
+def check_limits(t: datetime) -> tuple:
+    """(limite par compte, limite par adresse) à cette heure : elles grandissent à chaque indice donné."""
+    n = sum(1 for h in HINT_HOURS if t.hour >= h)
+    return CHECKS_BASE + n * CHECKS_PER_HINT, CHECKS_IP_BASE + n * CHECKS_IP_PER_HINT
+
+
+def _old_enough(user: User) -> bool:
+    return user.created_at is None or datetime.utcnow() - user.created_at >= timedelta(hours=MIN_ACCOUNT_HOURS)
+
+
+_PURGED = {"day": None}
+
+
+def _purge(db: Session, day: str) -> None:
+    """Une fois par jour : on oublie les fouilles de plus de 7 jours."""
+    if _PURGED["day"] == day:
+        return
+    old = (datetime.fromisoformat(day) - timedelta(days=7)).date().isoformat()
+    db.query(CoinCheck).filter(CoinCheck.day < old).delete(synchronize_session=False); _PURGED["day"] = day
+
+
+@router.post("/coin/check")
+def check(payload: ClaimRequest, request: Request, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Le joueur vient d'ouvrir un endroit : la pièce est-elle ici ? Seul le serveur connaît la cachette."""
+    row = today_coin(db)
+    if row is None or row.found_by or not _old_enough(user):
+        return {"here": False}
+    t = now_paris()
+    seen = db.query(CoinCheck).filter_by(day=row.day, user_id=user.id, spot=payload.spot).first()
+    if seen is None:
+        per_user, per_ip = check_limits(t); nxt = [h for h in HINT_HOURS if h > t.hour]
+        mine = db.query(func.count(CoinCheck.id)).filter_by(day=row.day, user_id=user.id)
+        if mine.scalar() >= per_user:
+            raise HTTPException(status_code=429, detail="Tu as déjà fouillé %d endroits aujourd'hui : la pièce ne se montrera plus à toi %s." % (per_user, ("avant le prochain indice (%d h)" % nxt[0]) if nxt else "avant demain"))
+        if mine.filter(CoinCheck.at >= t - timedelta(minutes=1)).scalar() >= CHECKS_PER_MINUTE:
+            raise HTTPException(status_code=429, detail="Doucement ! Trop d'endroits fouillés en une minute.")
+        ip = _client_ip(request)
+        if ip != "?" and db.query(func.count(CoinCheck.id)).filter_by(day=row.day, ip=ip).scalar() >= per_ip:
+            raise HTTPException(status_code=429, detail="Trop d'endroits fouillés depuis cet appareil aujourd'hui.")
+        _purge(db, row.day)
+        db.add(CoinCheck(day=row.day, user_id=user.id, ip=ip, spot=payload.spot, at=t)); db.commit()
+    if payload.spot != row.spot:
+        return {"here": False}
+    h = fingerprint(row.salt, row.spot)                # place de la pièce dans l'endroit (la même pour tous)
+    return {"here": True, "left": 4 + int(h[:2], 16) % 86, "top": 8 + int(h[2:4], 16) % 80}
+
+
 @router.post("/coin/claim")
 def claim(payload: ClaimRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     row = today_coin(db)
@@ -221,8 +296,8 @@ def claim(payload: ClaimRequest, user: User = Depends(get_current_user), db: Ses
         raise HTTPException(status_code=400, detail="Pas de pièce cachée en ce moment (elle apparaît à %d h)" % APPEAR_HOUR)
     if row.found_by:
         raise HTTPException(status_code=409, detail="Trop tard ! %s l'a trouvée à %s." % (row.found_pseudo, row.found_at.strftime("%H:%M") if row.found_at else "?"))
-    if payload.spot != row.spot:
-        raise HTTPException(status_code=400, detail="Pas de pièce ici")
+    if payload.spot != row.spot or db.query(CoinCheck).filter_by(day=row.day, user_id=user.id, spot=row.spot).first() is None:
+        raise HTTPException(status_code=400, detail="Pas de pièce ici")       # il faut l'avoir vue en ouvrant l'endroit (/coin/check)
     t = now_paris(); value = value_at(t); where = describe(row.spot)
     if user.is_test:                                   # compte de test : pour essayer, sans rien prendre aux joueurs
         return {"status": "test", "credits": 0, "value": value, "where": where, "message": "Compte de test : la pièce reste en place pour les joueurs."}
@@ -249,8 +324,17 @@ def admin_coin(db: Session = Depends(get_db)):
     return {"settings": settings(db), "now": t.strftime("%Y-%m-%d %H:%M"), "value_now": value_at(t), "hint_hours": list(HINT_HOURS),
             "today": ({"day": row.day, "spot": row.spot, "where": describe(row.spot), "hints": hints_for(db, row.spot), "found_by": row.found_pseudo,
                        "found_at": row.found_at.strftime("%H:%M") if row.found_at else None, "credits": row.credits} if row else None),
+            "checks_today": _checks_today(db, row.day if row else t.date().isoformat()),
             "history": [{"day": r.day, "where": describe(r.spot), "found_by": r.found_pseudo,
                          "found_at": r.found_at.strftime("%H:%M") if r.found_at else None, "credits": r.credits} for r in rows]}
+
+
+def _checks_today(db: Session, day: str) -> list:
+    """Les comptes qui ont fouillé le plus d'endroits aujourd'hui (pour repérer un tricheur)."""
+    rows = (db.query(CoinCheck.user_id, func.count(CoinCheck.id), func.count(func.distinct(CoinCheck.ip))).filter_by(day=day)
+            .group_by(CoinCheck.user_id).order_by(func.count(CoinCheck.id).desc()).limit(15).all())
+    names = {u.id: u.pseudo for u in db.query(User).filter(User.id.in_([r[0] for r in rows])).all()} if rows else {}
+    return [{"pseudo": names.get(uid, "?"), "checks": n, "ips": ips} for uid, n, ips in rows]
 
 
 @router.post("/admin/hidden-coin-settings", dependencies=[Depends(require_admin)])
@@ -277,6 +361,7 @@ def admin_coin_settings(payload: CoinSettings, db: Session = Depends(get_db)):
 
 
 def on_user_deleted(db: Session, user_id: str) -> None:
+    db.query(CoinCheck).filter_by(user_id=user_id).delete(synchronize_session=False)
     db.query(HiddenCoin).filter_by(found_by=user_id).update({"found_by": "(compte supprimé)"}, synchronize_session=False)       # la pièce reste prise
     try:                                            # la pièce du jour était dans son profil : on la recache ailleurs
         u = db.get(User, user_id)
