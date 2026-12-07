@@ -20,6 +20,11 @@ joueurs = sorted(p.name for p in db.query(Player).all() if GL.card_kind(p) == "j
 fans = sorted(p.name for p in db.query(Player).all() if GL.card_kind(p) == "fan")
 autres = [p.name for p in db.query(Player).all() if GL.card_kind(p) not in ("joueur", "fan")]
 
+print("0) LES TYPES DES COLONNES (PostgreSQL ne pardonne pas comme SQLite)")
+from app.models import User as _U
+for col, ref in (("user_id", _U.__table__.c.id), ("player_id", Player.__table__.c.id)):
+    ok(type(AS.ArtSurveyAnswer.__table__.c[col].type) is type(ref.type), "%s a le même type que l'identifiant qu'il désigne (%s)" % (col, type(ref.type).__name__))
+
 print("1) LE BANDEAU ET LA LISTE DES NOMS")
 me = c.get("/me", headers=H["ana"]).json()
 ok(me["art_survey"] == {"open": True, "answered": False}, "/me : questionnaire ouvert, pas encore répondu (le bandeau s'affiche)")
