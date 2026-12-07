@@ -103,7 +103,8 @@ print("4) LA PIÈCE CACHÉE")
 from datetime import datetime as DT
 os.environ["FC_FAKE_NOW"] = "2026-12-07T07:30:00"
 ok(HC.state(db)["active"] is False and c.post("/coin/claim", json={"spot": "help:pack"}, headers=H["bob"]).status_code == 400, "avant 8 h : pas de pièce")
-ok(HC.value_at(DT(2026, 12, 7, 8, 0)) == 10 and HC.value_at(DT(2026, 12, 7, 13, 30)) == 43 and HC.value_at(DT(2026, 12, 7, 23, 50)) == 100, "valeur : 10 à 8 h, 43 à 13 h 30, 100 au plus")
+ok([HC.value_at(DT(2026, 12, 7, h, m)) for h, m in ((7, 59), (8, 0), (11, 59), (12, 0), (15, 59), (16, 0), (19, 59), (20, 0), (23, 50))] == [0, 300, 300, 200, 200, 100, 100, 50, 50],
+   "valeur : 300 avant le 1er indice, 200 après le 1er (12 h), 100 après le 2e (16 h), 50 après le dernier (20 h)")
 class Pick:                                                      # tirage forcé : une sorte de cachette, puis la première cible
     def __init__(self, kind): self.kind = kind
     def choices(self, pop, weights=None): return [self.kind]
@@ -121,7 +122,8 @@ HC.RNG = Pick("viewer")
 os.environ["FC_FAKE_NOW"] = "2026-12-07T11:00:00"
 me = c.get("/me", headers=H["bob"]).json()["coin"]
 row = db.get(HC.HiddenCoin, "2026-12-07"); db.refresh(row)
-ok(me["active"] and me["value"] == 28 and row.spot == spots["viewer"] and name not in json.dumps(me, ensure_ascii=False) and me["h"] == HC.fingerprint(me["s"], row.spot), "/me : seulement l'empreinte de la cachette, rien sur la carte")
+ok(me["value"] == 300 and me["next_value"] == 200 and me["next_hint_hour"] == 12 and me["max"] == 300 and me["min"] == 50, "/me : 300 crédits à 11 h, 200 au prochain indice (12 h)")
+ok(me["active"] and row.spot == spots["viewer"] and name not in json.dumps(me, ensure_ascii=False) and me["h"] == HC.fingerprint(me["s"], row.spot), "/me : seulement l'empreinte de la cachette, rien sur la carte")
 ok(me["hints"] == [] and me["next_hint_hour"] == 12, "avant midi : aucun indice, le premier à 12 h")
 os.environ["FC_FAKE_NOW"] = "2026-12-07T16:30:00"
 me = c.get("/me", headers=H["cleo"]).json()["coin"]
@@ -131,12 +133,12 @@ r = c.post("/coin/claim", json={"spot": row.spot}, headers=H["testeur"]).json()
 ok(r["status"] == "test" and r["credits"] == 0 and not db.get(HC.HiddenCoin, "2026-12-07").found_by, "compte de test : il la voit, ne gagne rien, elle reste en place")
 cr0 = U("bob").credits; n0 = db.query(CH.ChatMessage).count()
 r = c.post("/coin/claim", json={"spot": row.spot}, headers=H["bob"]).json()
-ok(r["status"] == "ok" and r["credits"] == 61 and U("bob").credits == cr0 + 61, "le premier qui la touche gagne 61 crédits (16 h 30)")
+ok(r["status"] == "ok" and r["credits"] == 100 and U("bob").credits == cr0 + 100, "le premier qui la touche gagne 100 crédits (16 h 30, après le 2e indice)")
 msgs = [m.text for m in db.query(CH.ChatMessage).order_by(CH.ChatMessage.id).all()[n0:]]
-ok(len(msgs) == 1 and "bob" in msgs[0] and "grand écran" in msgs[0] and name in msgs[0] and "+61" in msgs[0], "annonce dans le chat : qui, où (%s), combien" % HC.describe(row.spot))
+ok(len(msgs) == 1 and "bob" in msgs[0] and "grand écran" in msgs[0] and name in msgs[0] and "+100" in msgs[0], "annonce dans le chat : qui, où (%s), combien" % HC.describe(row.spot))
 ok(c.post("/coin/claim", json={"spot": row.spot}, headers=H["cleo"]).status_code == 409, "le suivant : trop tard (409)")
 me = c.get("/me", headers=H["cleo"]).json()["coin"]
-ok(me["found"]["pseudo"] == "bob" and me["found"]["credits"] == 61 and "h" not in me and "hints" not in me, "/me : trouvée par bob, plus d'empreinte ni d'indice")
+ok(me["found"]["pseudo"] == "bob" and me["found"]["credits"] == 100 and "h" not in me and "hints" not in me, "/me : trouvée par bob, plus d'empreinte ni d'indice")
 os.environ["FC_FAKE_NOW"] = "2026-12-08T09:00:00"; HC.RNG = random.SystemRandom()
 db.add(HC.HiddenCoin(day="2026-12-08", spot="brand", salt="x")); db.commit()
 ok(c.get("/me", headers=H["cleo"]).json()["coin"].get("found") is None and HC.is_valid((db.expire_all(), db.get(HC.HiddenCoin, "2026-12-08"))[1].spot), "une pièce de l'ancien format (sur la page) est recachée")
