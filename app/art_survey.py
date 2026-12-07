@@ -12,7 +12,7 @@ from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import Column, DateTime, Integer, String, Text
+from sqlalchemy import Column, DateTime, String, Text
 from sqlalchemy.orm import Session
 
 from . import game_logic
@@ -28,9 +28,11 @@ TEXT_MIN, TEXT_MAX = 5, 500
 
 
 class ArtSurveyAnswer(Base):
-    __tablename__ = "art_survey_answers"
+    # Table « art_survey_replies » : la première version (« art_survey_answers ») avait un player_id en nombre entier alors que
+    # Player.id est un texte ; PostgreSQL refusait chaque réponse (erreur 500, « Failed to fetch » sur le site). Elle reste en base, vide et inutilisée.
+    __tablename__ = "art_survey_replies"
     user_id = Column(String, primary_key=True)             # une réponse par compte
-    player_id = Column(Integer, nullable=False)            # la fiche choisie (son nom suit un renommage)
+    player_id = Column(String, nullable=False)             # la fiche choisie (Player.id ; son nom suit un renommage)
     text = Column(Text, nullable=False)
     created_at = Column(DateTime, nullable=False)
     updated_at = Column(DateTime, nullable=False)
