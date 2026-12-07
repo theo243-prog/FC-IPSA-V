@@ -440,6 +440,13 @@
   .site-banner[hidden]{display:none;}
   .site-banner.fete{background:linear-gradient(135deg,#C2185B,#F0A500);} .site-banner.alerte{background:#C62828;}
   .site-banner button{position:absolute;top:6px;right:8px;background:none;border:0;color:inherit;font-size:16px;cursor:pointer;padding:4px;}
+  /* Questionnaire des cartes Art : bandeau tant que le joueur n'a pas répondu (module art_survey) */
+  .art-survey-bar{background:linear-gradient(135deg,#6A1B9A,#D81B60 55%,#F0A500);display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+  .art-survey-bar .as-text{flex:1;min-width:180px;}
+  .art-survey-bar .as-go{position:static;background:#fff;color:#6A1B9A;border-radius:999px;padding:6px 14px;font-weight:800;font-size:14px;}
+  .art-survey-form{display:grid;gap:10px;}
+  .art-survey-form select,.art-survey-form textarea{width:100%;font:inherit;padding:8px;border-radius:10px;border:1px solid var(--line, #ccc);background:var(--card-bg, #fff);color:inherit;}
+  .art-survey-form textarea{min-height:120px;resize:vertical;}
   .events-bar{margin:0 12px 8px;display:flex;flex-direction:column;gap:6px;} .events-bar[hidden]{display:none;}
   .ev-item{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:linear-gradient(90deg,#7B2FF7,#FF2FD1);color:#fff;border-radius:12px;padding:8px 12px;font-size:13.5px;}
   .ev-item.soon{background:var(--bg-sunk);color:var(--text);border:1px dashed var(--border);} .ev-item .btn-small{background:#fff;color:#4a0a6e;} .disc{color:#c0158f;margin-left:4px;}
@@ -1461,6 +1468,7 @@
   </header>
 
   <div class="wrap">
+  <div class="site-banner art-survey-bar" id="artSurveyBar" hidden><span class="as-text">🎨 <b>Ta carte illustrée se prépare !</b> Dis-nous 2 ou 3 de tes centres d'intérêt pour qu'on les dessine sur ta carte.</span><button type="button" class="as-go" id="artSurveyGo">Répondre</button><button type="button" id="artSurveyClose" aria-label="Masquer pour l'instant">✕</button></div>
   <div class="site-banner" id="siteBanner" hidden role="status"><span id="siteBannerText"></span><button type="button" id="siteBannerClose" aria-label="Fermer le message">✕</button></div>
   <div class="events-bar" id="eventsBar" hidden></div>
   <section class="notice-box" id="noticeBox" hidden aria-live="polite"></section>
@@ -3006,8 +3014,37 @@
     document.getElementById('siteBannerClose').addEventListener('click', () => { el.hidden = true; try { localStorage.setItem('fca5_banner_hidden', b.id || ''); } catch(e) {} });
   })();
 
+  // ---------- Questionnaire des cartes Art (module art_survey) : bandeau tant qu'on n'a pas répondu ; ✕ le masque jusqu'à la prochaine visite ----------
+  let artSurveyHidden = false;
+  try { artSurveyHidden = sessionStorage.getItem('fca5_art_survey_hidden') === '1'; } catch(e) {}
+  function renderArtSurveyBar(){
+    const el = byId('artSurveyBar'), s = meInfo && meInfo.art_survey; if (!el) return;
+    el.hidden = !(s && s.open && !s.answered && !artSurveyHidden);
+  }
+  document.getElementById('artSurveyClose').addEventListener('click', () => { artSurveyHidden = true; try { sessionStorage.setItem('fca5_art_survey_hidden', '1'); } catch(e) {} renderArtSurveyBar(); });
+  document.getElementById('artSurveyGo').addEventListener('click', openArtSurvey);       // (byId est déclaré plus bas)
+  async function openArtSurvey(){
+    let d; try { d = await api('/art-survey'); } catch(e) { toast(e.message); return; }
+    byId('modalTitle').textContent = '🎨 Ta carte illustrée';
+    const mine = d.mine || {};
+    byId('modalBody').innerHTML = '<p class="duel-hint">Chaque joueur du club aura une carte dessinée à la main. Dis-nous ce que tu veux y voir : <b>2 ou 3 centres d\'intérêt</b> (un sport, une passion, un objet, un plat, un animal, une série…).</p>' +
+      '<div class="art-survey-form"><label>Qui es-tu ?<select id="asName"><option value="">— Choisis ton nom —</option>' + d.names.map(n => '<option' + (n === mine.player ? ' selected' : '') + '>' + escapeHtml(n) + '</option>').join('') + '</select></label>' +
+      '<label>Tes centres d\'intérêt<textarea id="asText" maxlength="' + d.text_max + '" placeholder="Ex. : le ski, les mangas, mon chat Pixel">' + escapeHtml(mine.text || '') + '</textarea></label>' +
+      '<button class="btn-primary" type="button" id="asSend">' + (d.mine ? 'Modifier ma réponse' : 'Envoyer') + '</button></div>';
+    byId('asSend').addEventListener('click', async () => {
+      const name = byId('asName').value, text = byId('asText').value.trim();
+      if (!name) { toast('Choisis ton nom dans la liste'); return; }
+      if (text.length < d.text_min) { toast('Écris 2 ou 3 centres d\'intérêt'); return; }
+      try { await api('/art-survey', { method: 'POST', body: JSON.stringify({ player_name: name, text }) }); }
+      catch(e) { toast(e.message); return; }
+      if (meInfo && meInfo.art_survey) meInfo.art_survey.answered = true;
+      renderArtSurveyBar(); byId('userCollectionModal').style.display = 'none'; toast('🎨 Merci ! C\'est noté pour ta carte.');
+    });
+    byId('userCollectionModal').style.display = 'flex';
+  }
+
   // ---------- Numéro de version : « Site » (cette page) et « Serveur » doivent afficher le MÊME numéro ----------
-  const SITE_VERSION = '2026.12.07.3';
+  const SITE_VERSION = '2026.12.07.4';
   (async function showVersions(){
     const el = document.getElementById('siteVersionText'); if (!el) return;
     let srv = null; try { srv = (await (await fetch(API_BASE + '/version')).json()).version; } catch(e) { srv = null; }
@@ -3948,6 +3985,7 @@
       try { renderGelLine(); } catch(e) { /* idem */ }
       try { renderTicketLine(); } catch(e) { /* idem */ }                                     // tickets à gratter (onglet 1v1)
       try { renderCoinLine(); } catch(e) { /* idem */ }                                         // la pièce cachée du jour (indices)
+      try { renderArtSurveyBar(); } catch(e) { /* idem */ }                                     // questionnaire des cartes Art
       try { renderAdvent(); } catch(e) { /* idem */ }
       try { renderDraftWeekBanner(); } catch(e) { /* idem */ }
       try { renderOnline(meInfo.online); } catch(e) { /* idem */ }                                          // gel de fatigue (ligne sous la barre)
