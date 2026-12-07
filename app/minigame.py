@@ -119,10 +119,22 @@ def kind_for(day: str) -> str:
     return ("whois", "quiz", "penalty")[(date.fromisoformat(day) - date.fromisoformat(WHOIS_FROM)).days % 3]
 
 
-def whois_people(db: Session) -> list:
-    """Les vrais joueurs (card_kind « joueur ») qui ont une photo, triés par nom (tirage stable)."""
-    out = [p for p in db.query(Player).all() if game_logic.card_kind(p) == "joueur" and (p.photo_url or "").strip()]
+WHOIS_PHOTO_FROM = "2026-12-08"        # à partir de ce jour, un joueur peut sortir s'il a une photo sur sa carte commune (avant : sa photo générale seulement)
+
+
+def whois_people(db: Session, day: str = None) -> list:
+    """Les vrais joueurs (card_kind « joueur ») qui ont une photo, triés par nom (tirage stable).
+    Avant WHOIS_PHOTO_FROM : photo générale non vide (ne jamais changer le tirage d'un jour passé) ; ensuite : la photo montrée (`whois_photo`)."""
+    old = (day or _today()) < WHOIS_PHOTO_FROM
+    out = [p for p in db.query(Player).all() if game_logic.card_kind(p) == "joueur" and ((p.photo_url or "").strip() if old else whois_photo(p))]
     return sorted(out, key=lambda p: (p.name.lower(), p.id))
+
+
+def whois_photo(p) -> str:
+    """La photo montrée pour un joueur : celle de sa carte commune (celle que tout le monde voit dans le jeu), sinon sa photo générale.
+    (Bug du 07/12/2026 : la photo générale de Maël pointait vers un ancien fichier « mael.webp » qui n'existe plus, ses cartes
+    avaient leur propre photo par rareté et s'affichaient bien, le Qui est-ce ? restait vide.)"""
+    return (game_logic.photo_for(p, "commune") or "").strip() if p is not None else ""
 
 
 def whois_names(db: Session) -> list:
@@ -132,7 +144,7 @@ def whois_names(db: Session) -> list:
 
 def whois_pick(db: Session, day: str) -> list:
     """Les 5 joueurs du jour (identifiants), les mêmes pour tout le monde. Vide s'il n'y a pas assez de joueurs avec une photo."""
-    people = whois_people(db)
+    people = whois_people(db, day)
     if len(people) < max(WHOIS_MIN_PEOPLE, ROUNDS):
         return []
     return [p.id for p in random.Random("whois-" + day).sample(people, ROUNDS)]
@@ -198,13 +210,13 @@ def _whois_view(db: Session, st: dict, out: dict) -> None:
         if i == cur:
             break
         p = people.get(st["people"][i])
-        done.append({"name": p.name if p else "?", "photo_url": p.photo_url if p else None, "found": r["found"], "tries": r["tries"], "credits": r.get("credits", 0)})
+        done.append({"name": p.name if p else "?", "photo_url": whois_photo(p) or None, "found": r["found"], "tries": r["tries"], "credits": r.get("credits", 0)})
     out["photos"] = done; out["tries_max"] = WHOIS_TRIES; out["credits_by_try"] = list(WHOIS_CREDITS)
     out["credits_won"] = sum(r.get("credits", 0) for r in st.get("rounds") or [])
     if cur is not None and not out["finished"]:
         p = people.get(st["people"][cur]); r = st["rounds"][cur]
         out["photo"] = {"index": cur, "tries": r["tries"], "tries_left": WHOIS_TRIES - len(r["tries"]), "level": len(r["tries"]),
-                        "img": _hide(p.photo_url or "") if p else "", "credits_now": WHOIS_CREDITS[min(len(r["tries"]), WHOIS_TRIES - 1)]}
+                        "img": _hide(whois_photo(p)) if p else "", "credits_now": WHOIS_CREDITS[min(len(r["tries"]), WHOIS_TRIES - 1)]}
         out["names"] = whois_names(db)
 
 
@@ -314,7 +326,7 @@ def guess(payload: GuessRequest, user: User = Depends(get_current_user), db: Ses
         _finish(db, user, run)
     else:
         db.commit()
-    return {"correct": good, "round_over": over, "answer": (p.name if p else "?") if over else None, "photo_url": (p.photo_url if p else None) if over else None,
+    return {"correct": good, "round_over": over, "answer": (p.name if p else "?") if over else None, "photo_url": (whois_photo(p) or None) if over else None,
             "credits": credits, **_view(day, run, db)}
 
 
@@ -340,10 +352,10 @@ def admin_set_game(payload: SetGameRequest, db: Session = Depends(get_db)):
 @router.get("/admin/whois", dependencies=[Depends(require_admin)])
 def admin_whois(db: Session = Depends(get_db)):
     """Qui est-ce ? : les joueurs qui peuvent sortir (vrais joueurs avec une photo), le jeu des prochains jours et les 5 photos du jour."""
-    day = _today(); people = whois_people(db); by_id = {p.id: p for p in people}
+    day = _today(); people = whois_people(db, day); by_id = {p.id: p for p in people}
     nxt = [{"day": d, "kind": day_kind(db, d)} for d in ((date.fromisoformat(day).toordinal() + k) for k in range(6)) for d in [date.fromordinal(d).isoformat()]]
     return {"day": day, "kind": day_kind(db, day), "eligible": len(people), "min_people": WHOIS_MIN_PEOPLE,
-            "people": [{"name": p.name, "photo_url": p.photo_url} for p in people],
+            "people": [{"name": p.name, "photo_url": whois_photo(p)} for p in people],
             "today": [by_id[i].name for i in whois_pick(db, day) if i in by_id], "next_days": nxt}
 
 

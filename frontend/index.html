@@ -3007,7 +3007,7 @@
   })();
 
   // ---------- Numéro de version : « Site » (cette page) et « Serveur » doivent afficher le MÊME numéro ----------
-  const SITE_VERSION = '2026.12.06.3';
+  const SITE_VERSION = '2026.12.07.1';
   (async function showVersions(){
     const el = document.getElementById('siteVersionText'); if (!el) return;
     let srv = null; try { srv = (await (await fetch(API_BASE + '/version')).json()).version; } catch(e) { srv = null; }
@@ -4966,6 +4966,11 @@
       const c = sm.getContext('2d'), r = Math.min(n / img.width, n / img.height), w = img.width * r, h = img.height * r; c.drawImage(img, (n - w) / 2, (n - h) / 2, w, h);
       const g = canvas.getContext('2d'); g.imageSmoothingEnabled = false; g.clearRect(0, 0, canvas.width, canvas.height); g.drawImage(sm, 0, 0, canvas.width, canvas.height);
     };
+    img.onerror = () => {                                       // photo introuvable : on le dit au lieu de laisser un cadre vide
+      const g = canvas.getContext('2d'); g.clearRect(0, 0, canvas.width, canvas.height); g.fillStyle = '#9aa3b2'; g.textAlign = 'center';
+      g.font = '40px sans-serif'; g.fillText('📷', canvas.width / 2, canvas.height / 2 - 6); g.font = '14px sans-serif'; g.fillText('Photo indisponible', canvas.width / 2, canvas.height / 2 + 26);
+    };
+    if (!path) { img.onerror(); return; }
     img.src = encodeURI(path);
   }
   function renderWhois(fb){

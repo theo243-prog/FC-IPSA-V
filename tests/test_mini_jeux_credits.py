@@ -83,6 +83,20 @@ ok(a["kind"] == "whois" and a["eligible"] == len(joueurs) and a["today"] == pick
 ok(c.post("/admin/minigame-set", json={"pseudo": "ana", "kind": "whois"}, headers=ADMIN).status_code == 200 and c.get("/minigame", headers=H["ana"]).json()["photo"]["index"] == 0, "minigame-set « whois » : on peut rejouer pour tester")
 GL.today_paris = lambda: date(2026, 12, 8)
 ok(c.get("/minigame", headers=H["bob"]).json()["kind"] == "quiz", "le lendemain : le quiz")
+print("3b) QUI EST-CE ? : LA PHOTO DE LA CARTE COMMUNE (bug du 07/12/2026)")
+pk0 = db.get(Player, MG.whois_pick(db, "2026-12-07")[0])
+GL.set_tier_photo(pk0, "commune", "/photos/%s Commune.png" % pk0.name); db.commit()   # photo générale = ancien fichier, la carte a la sienne
+ok(MG.whois_photo(pk0) == "/photos/%s Commune.png" % pk0.name, "la photo montrée est celle de la carte commune, pas l'ancienne photo générale")
+c.post("/admin/minigame-set", json={"pseudo": "cleo", "kind": "whois"}, headers=ADMIN)
+GL.today_paris = lambda: date(2026, 12, 7)
+g = c.get("/minigame", headers=H["cleo"]).json()
+ok(g["kind"] == "whois" and base64.b64decode(g["photo"]["img"]).decode("utf-8")[::-1] == "/photos/%s Commune.png" % pk0.name, "le jeu envoie la photo de la carte commune")
+r = c.post("/minigame/guess", json={"name": pk0.name}, headers=H["cleo"]).json()
+ok(r["photo_url"] == "/photos/%s Commune.png" % pk0.name and r["photos"][0]["photo_url"] == r["photo_url"], "la révélation montre aussi la photo de la carte commune")
+sans = [p for p in joueurs if p.id not in MG.whois_pick(db, "2026-12-07")][0]
+sans.photo_url = None; GL.set_tier_photo(sans, "commune", "/photos/%s.png" % sans.name); db.commit()
+ok(sans.id not in [p.id for p in MG.whois_people(db, "2026-12-07")], "avant le 8 décembre : sans photo générale, le joueur ne sort pas (tirage du 7 inchangé)")
+ok(sans.id in [p.id for p in MG.whois_people(db, "2026-12-08")], "à partir du 8 décembre : une photo sur la carte commune suffit")
 GL.today_paris = real_today
 
 print("4) LA PIÈCE CACHÉE")
