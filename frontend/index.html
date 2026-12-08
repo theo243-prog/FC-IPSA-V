@@ -3044,7 +3044,7 @@
   }
 
   // ---------- Numéro de version : « Site » (cette page) et « Serveur » doivent afficher le MÊME numéro ----------
-  const SITE_VERSION = '2026.12.07.5';
+  const SITE_VERSION = '2026.12.08.1';
   (async function showVersions(){
     const el = document.getElementById('siteVersionText'); if (!el) return;
     let srv = null; try { srv = (await (await fetch(API_BASE + '/version')).json()).version; } catch(e) { srv = null; }
@@ -3663,14 +3663,15 @@
     const side = m.me_side, opp = side === 1 ? m.p2 : m.p1, mine = side === 1 ? m.p1 : m.p2, oppReady = m.submitted[side === 1 ? 1 : 0];
     let body = '<h2>⚽ Ton match : ' + escapeHtml(m.round_name) + '</h2>';
     if (!opp) {
-      body += '<p class="tn-when">Tu passes ce tour directement (exempt, tête de série n°' + mine.seed + '). Ton prochain match apparaîtra ici.</p>';
+      body += '<p class="tn-when">Tu passes ce tour directement (exempt, tête de série n°' + mine.seed + '). Ton prochain match apparaîtra ici.</p>' + saveBlock;   // exempt : l'équipe du tournoi reste modifiable
     } else {
       body += '<div class="tn-vs"><div>' + pseudoLink(mine.pseudo) + '<small>#' + mine.seed + ' · Elo ' + mine.elo + '</small></div><div>⚔️</div><div>' + pseudoLink(opp.pseudo) + '<small>#' + opp.seed + ' · Elo ' + opp.elo + '</small></div></div>';
       if (m.state === 'done') {
         const won = m.winner === mine.pseudo;
         body += '<div class="tn-champ" style="font-size:16px;">' + (won ? '🏆 Qualifié' : '😔 Éliminé') + (m.via === 'play' ? ' · ' + m.score[side - 1] + '–' + m.score[side === 1 ? 1 : 0] + (m.pens ? ' (tirs au but ' + m.pens[side - 1] + '–' + m.pens[side === 1 ? 1 : 0] + ')' : '') : m.via === 'forfeit' ? ' · par forfait' : m.via === 'double_forfeit' ? ' · double forfait (le mieux classé passe)' : '') + '</div>' +
           (m.replay ? '<div class="tn-actions"><button class="btn-small" type="button" id="tnReplay">▶️ Voir le match</button></div>' : '') +
-          (d.me.place === 1 ? '<p class="tn-when">🏆 Tu as gagné le tournoi : cagnotte et trophée versés !</p>' : d.me.place ? '<p class="tn-when">Place ' + d.me.place + (d.me.place === 3 ? ' (demi-finaliste)' : ' (finaliste)') + ' : ta part de la cagnotte est versée.</p>' : '');
+          (d.me.place === 1 ? '<p class="tn-when">🏆 Tu as gagné le tournoi : cagnotte et trophée versés !</p>' : d.me.place ? '<p class="tn-when">Place ' + d.me.place + (d.me.place === 3 ? ' (demi-finaliste)' : ' (finaliste)') + ' : ta part de la cagnotte est versée.</p>' : '') +
+          (won ? saveBlock : '');                                  // qualifié, tour suivant pas encore tiré : modifiable aussi
       } else if (m.state === 'open') {
         const ready = m.my_team_ready || saved;
         body += '<div class="tn-chips"><span class="tn-chip' + (ready ? ' ok' : '') + '">Ton équipe : ' + (m.my_team_ready ? '✅ prête' : saved ? '✅ équipe enregistrée' : '❌ pas encore composée') + '</span><span class="tn-chip' + (oppReady ? ' ok' : '') + '">' + pseudoLink(opp.pseudo) + ' : ' + (oppReady ? '✅ prêt' : 'en attente') + '</span></div>' +
