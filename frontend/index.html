@@ -443,6 +443,9 @@
   /* Questionnaire des cartes Art : bandeau tant que le joueur n'a pas répondu (module art_survey) */
   .art-survey-bar{background:linear-gradient(135deg,#6A1B9A,#D81B60 55%,#F0A500);display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
   .art-survey-bar .as-text{flex:1;min-width:180px;}
+  .push-bar{background:linear-gradient(135deg,#0D47A1,#1976D2 55%,#26A69A);display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+  .push-bar .as-text{flex:1;min-width:180px;}
+  .push-bar .as-go{position:static;background:#fff;color:#0D47A1;border-radius:999px;padding:6px 14px;font-weight:800;font-size:14px;}
   .art-survey-bar .as-go{position:static;background:#fff;color:#6A1B9A;border-radius:999px;padding:6px 14px;font-weight:800;font-size:14px;}
   .art-survey-form{display:grid;gap:10px;}
   .art-survey-form select,.art-survey-form textarea{width:100%;font:inherit;padding:8px;border-radius:10px;border:1px solid var(--line, #ccc);background:var(--card-bg, #fff);color:inherit;}
@@ -1469,6 +1472,7 @@
 
   <div class="wrap">
   <div class="site-banner art-survey-bar" id="artSurveyBar" hidden><span class="as-text">🎨 <b>Ta carte illustrée se prépare !</b> Dis-nous 2 ou 3 de tes centres d'intérêt pour qu'on les dessine sur ta carte.</span><button type="button" class="as-go" id="artSurveyGo">Répondre</button><button type="button" id="artSurveyClose" aria-label="Masquer pour l'instant">✕</button></div>
+  <div class="site-banner push-bar" id="pushBar" hidden><span class="as-text">🔔 <b>Active les notifications</b> : un <b>pack rare offert</b>, et tu sauras quand ton pack est prêt, quand ton défi est joué…</span><button type="button" class="as-go" id="pushBarGo">Activer</button><button type="button" id="pushBarClose" aria-label="Masquer pour l'instant">✕</button></div>
   <div class="site-banner" id="siteBanner" hidden role="status"><span id="siteBannerText"></span><button type="button" id="siteBannerClose" aria-label="Fermer le message">✕</button></div>
   <div class="events-bar" id="eventsBar" hidden></div>
   <section class="notice-box" id="noticeBox" hidden aria-live="polite"></section>
@@ -1938,7 +1942,7 @@
     if (!pseudo || !password) { errEl.textContent = "Remplis les deux champs."; return; }
     try {
       const path = gateMode === 'register' ? '/auth/register' : '/auth/login';
-      const data = await api(path, { method: 'POST', body: JSON.stringify(gateMode === 'register' ? { pseudo, password, referral_code: (document.getElementById('refInput').value || '').trim() || null } : { pseudo, password }) });
+      const data = await api(path, { method: 'POST', body: JSON.stringify(gateMode === 'register' ? { pseudo, password, referral_code: (document.getElementById('refInput').value || '').trim() || null, src: signupSrc() } : { pseudo, password }) });
       if (data.referral) toast(data.referral.ok ? '🤝 Parrainage validé : un pack ultra offert !' : data.referral.message);
       token = data.token; myPseudo = data.pseudo;
       localStorage.setItem("fca5_token", token);
@@ -3044,7 +3048,7 @@
   }
 
   // ---------- Numéro de version : « Site » (cette page) et « Serveur » doivent afficher le MÊME numéro ----------
-  const SITE_VERSION = '2026.12.08.1';
+  const SITE_VERSION = '2026.12.09.1';
   (async function showVersions(){
     const el = document.getElementById('siteVersionText'); if (!el) return;
     let srv = null; try { srv = (await (await fetch(API_BASE + '/version')).json()).version; } catch(e) { srv = null; }
@@ -3987,6 +3991,8 @@
       try { renderTicketLine(); } catch(e) { /* idem */ }                                     // tickets à gratter (onglet 1v1)
       try { renderCoinLine(); } catch(e) { /* idem */ }                                         // la pièce cachée du jour (indices)
       try { renderArtSurveyBar(); } catch(e) { /* idem */ }                                     // questionnaire des cartes Art
+      try { renderPushBar(); } catch(e) { /* idem */ }                                          // bandeau « active les notifications : un pack rare offert »
+      try { showComeback(); } catch(e) { /* idem */ }                                           // bonus de retour après 7 jours d'absence
       try { renderAdvent(); } catch(e) { /* idem */ }
       try { renderDraftWeekBanner(); } catch(e) { /* idem */ }
       try { renderOnline(meInfo.online); } catch(e) { /* idem */ }                                          // gel de fatigue (ligne sous la barre)
@@ -5076,6 +5082,7 @@
   }
 
   (function(){ const r = new URLSearchParams(location.search).get('ref'); if (r) document.getElementById('refInput').value = r.toUpperCase().slice(0, 12); })();       // lien d'invitation : ?ref=CODE
+  (function(){ const s = new URLSearchParams(location.search).get('src'); if (s) { try { localStorage.setItem('fca5_src', s.slice(0, 40)); } catch(e) {} } })();       // QR code de l'affiche : ?src=affiche, gardé jusqu'à la création du compte
 
   // ---------- Marché ----------
   // Une carte évoluée : avec plusieurs copies, on choisit « ma carte évoluée » ou « un doublon normal » ; avec une seule, elle part avec son niveau.
@@ -7115,8 +7122,9 @@
           sub = await reg.pushManager.subscribe(options);
         }
       }
-      await api('/push/subscribe', { method: 'POST', body: JSON.stringify(sub.toJSON()) });
-      toast('Notifications activées');
+      const r = await api('/push/subscribe', { method: 'POST', body: JSON.stringify(sub.toJSON()) });
+      toast(r && r.reward ? '🔔 Notifications activées : un pack rare t\'attend dans l\'onglet Packs 🎁' : 'Notifications activées');
+      if (r && r.reward) refreshMe(true);
       api('/push/test', { method: 'POST' }).catch(() => {});                 // notification de bienvenue
       await renderNotif(); refreshNotifBtn();
     } catch(e) { toast(e.message || 'Impossible d\'activer les notifications'); btn.disabled = false; }
@@ -7198,7 +7206,7 @@
     try {
       if (pushSupported() && Notification.permission === 'granted') {
         const sub = await currentPushSub();
-        if (sub) await api('/push/subscribe', { method: 'POST', body: JSON.stringify(sub.toJSON()) });
+        if (sub) { const r = await api('/push/subscribe', { method: 'POST', body: JSON.stringify(sub.toJSON()) }); if (r && r.reward) { toast('🎁 Merci d\'avoir activé les notifications : un pack rare t\'attend dans l\'onglet Packs'); refreshMe(true); } }
       } else if (pushSupported() && Notification.permission === 'default' && !localStorage.getItem('fca5_notif_hint')) {
         localStorage.setItem('fca5_notif_hint', '1');
         setTimeout(() => toast('Touche 🔕 en haut pour être prévenu quand ton pack est prêt'), 2500);
@@ -7206,6 +7214,29 @@
     } catch(e) { /* les notifications ne doivent jamais gêner le démarrage */ }
     refreshNotifBtn();
   }
+
+  // ---------- Bandeau « Active les notifications » (module comeback) : tant que cet appareil n'est pas abonné et que le pack rare n'a pas été pris ----------
+  let pushBarHidden = false, pushOnHere = false;
+  try { pushBarHidden = sessionStorage.getItem('fca5_push_bar_hidden') === '1'; } catch(e) {}
+  async function renderPushBar(){
+    const el = document.getElementById('pushBar'), c = meInfo && meInfo.comeback; if (!el) return;
+    try { pushOnHere = pushSupported() && Notification.permission === 'granted' && !!(await currentPushSub()); } catch(e) { pushOnHere = false; }
+    el.hidden = !(c && c.push_reward && !c.push_reward.given && !pushOnHere && !pushBarHidden && !meInfo.is_test && (pushSupported() || isIOS()));
+  }
+  document.getElementById('pushBarGo').addEventListener('click', openNotif);
+  document.getElementById('pushBarClose').addEventListener('click', () => { pushBarHidden = true; try { sessionStorage.setItem('fca5_push_bar_hidden', '1'); } catch(e) {} document.getElementById('pushBar').hidden = true; });
+
+  // ---------- Bonus de retour (module comeback) : fenêtre « Content de te revoir » une fois ----------
+  let comebackShown = false;
+  async function showComeback(){
+    const c = meInfo && meInfo.comeback; if (!c || !c.unseen || comebackShown) return;
+    comebackShown = true;
+    try { await api('/comeback/seen', { method: 'POST' }); } catch(e) { /* déjà vu sur un autre appareil : rien de grave */ }
+    const go = await confirmDialog('👋 Content de te revoir !', '<p style="margin:0 0 8px;">Tu n\'étais pas venu depuis <b>' + c.unseen + ' jours</b>. Pour fêter ton retour, un <b>pack ultra</b> t\'attend dans l\'onglet Packs 🎁</p><p style="margin:0;font-size:13px;color:var(--text-muted);">Bonus de retour : après ' + c.away_days + ' jours d\'absence, une fois par mois au plus.</p>', 'Ouvrir mes packs', () => { byId('confirmNo').textContent = 'Plus tard'; });
+    byId('confirmNo').textContent = 'Annuler';
+    if (go) openTab('pack');
+  }
+  function signupSrc(){ try { return localStorage.getItem('fca5_src') || null; } catch(e) { return null; } }
 
   // ---------- Boot ----------
   async function startApp(){

@@ -8,6 +8,10 @@ Ces textes sont publics : rien d'interne ni de réservé à l'administration.
 """
 
 ENTRIES = [
+    {"id": "2026-12-bonus-retour", "date": "2026-12-09", "category": "économie", "title": "👋 Bonus de retour",
+     "text": "Pas venu depuis 7 jours ou plus ? À ton retour, un pack ultra t'attend (une fois par mois au plus)."},
+    {"id": "2026-12-pack-notifications", "date": "2026-12-09", "category": "économie", "title": "🔔 Un pack rare pour activer les notifications",
+     "text": "Active les notifications sur ton téléphone (bouton 🔕 en haut du site) : tu reçois un pack rare, une seule fois par compte."},
     {"id": "2026-12-piece-valeur", "date": "2026-12-07", "category": "économie", "title": "🪙 La pièce cachée vaut plus cher",
      "text": "Chaque matin, la pièce cachée vaut maintenant 300 crédits ! Mais elle perd de la valeur à chaque indice : 200 après celui de 12 h, 100 après celui de 16 h, 50 après celui de 20 h. À toi de la trouver avant les autres… et avant les indices."},
     {"id": "2026-12-tickets-gratter", "date": "2026-12-06", "category": "économie", "title": "🎟️ Tickets à gratter",
