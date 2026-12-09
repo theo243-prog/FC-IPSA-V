@@ -7,6 +7,7 @@ class RegisterRequest(BaseModel):
     pseudo: str = Field(min_length=2, max_length=24)
     password: str = Field(min_length=4, max_length=72)
     referral_code: Optional[str] = Field(default=None, max_length=12)      # code d'invitation d'un parrain (facultatif)
+    src: Optional[str] = Field(default=None, max_length=40)                # d'où vient le compte (ex. « affiche » : ?src=affiche du QR code)
 
 
 class LoginRequest(BaseModel):

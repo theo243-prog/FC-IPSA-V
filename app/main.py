@@ -19,7 +19,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
 from .database import Base, engine, get_db, SessionLocal
-from . import game_logic, duel_engine, schemas, schemas_social, weekly, push, schema_upgrades, missions, profiles, challenges, offers, seasons, version, admin_page, welcome, sessions, collection_tools, admin_tools, avatars, cosmetics, chat, swaps, prono, tournament, battlepass, backup, events, auctions, referral, minigame, club, first_steps, shop_cosmetics, motm, card_levels, fatigue, inbox, changelog, ownership, numbered, club_auctions, tactic_trends, player_packs, shop_sounds, draft, duel_stats, features, pantheon, communaute, secret_achievements, dupe_upgrade, fatigue_gel, poppers, advent, all_cards as every_card, rename_player, edition_packs, draft_week, collection_bonus, presence, credit_log, divisions, photo_renames, admin_attempts, match_lineups, art_cards, loup, hidden_coin, scratch, art_survey
+from . import game_logic, duel_engine, schemas, schemas_social, weekly, push, schema_upgrades, missions, profiles, challenges, offers, seasons, version, admin_page, welcome, sessions, collection_tools, admin_tools, avatars, cosmetics, chat, swaps, prono, tournament, battlepass, backup, events, auctions, referral, minigame, club, first_steps, shop_cosmetics, motm, card_levels, fatigue, inbox, changelog, ownership, numbered, club_auctions, tactic_trends, player_packs, shop_sounds, draft, duel_stats, features, pantheon, communaute, secret_achievements, dupe_upgrade, fatigue_gel, poppers, advent, all_cards as every_card, rename_player, edition_packs, draft_week, collection_bonus, presence, credit_log, divisions, photo_renames, admin_attempts, match_lineups, art_cards, loup, hidden_coin, scratch, art_survey, comeback
 from sqlalchemy import or_, func
 from .models import (User, Card, Player, OwnedCard, PackState, Listing, Tier, Match, MatchGoal, MatchAssist,
                      Team, TeamSlot, Duel, MatchProposal, UpcomingMatch, MatchMoment, JobRun, PushSubscription, NotifPref, NotifState, PushOutbox, AppSetting, CardUsage)
@@ -51,6 +51,7 @@ app.include_router(referral.router)            # parrainage
 app.include_router(minigame.router)            # mini-jeu du jour
 app.include_router(hidden_coin.router)         # la pièce cachée du jour
 app.include_router(art_survey.router)          # questionnaire des cartes Art (centres d'intérêt)
+app.include_router(comeback.router)            # bonus de retour (7 jours d'absence), pack offert pour les notifications
 app.include_router(scratch.router)             # tickets à gratter après les matchs 1v1
 app.include_router(backup.router)              # sauvegarde de la base : instantanés, export
 app.include_router(battlepass.router)           # pass de saison
@@ -166,6 +167,7 @@ def register(payload: schemas.RegisterRequest, db: Session = Depends(get_db)):
     gift = welcome.take_gift(db)                     # les N prochains comptes reçoivent un pack ultra tout de suite
     db.add(PackState(user_id=user.id, stored_packs=3, last_regen_at=datetime.utcnow(), shop_pack_tokens=0, ultra_pack_tokens=1 if gift else 0))
     welcome.mark_new_account(db, user, gift)         # …et ce nouveau compte verra le pop-up de bienvenue une fois
+    comeback.note_signup(db, user, payload.src)      # venu par l'affiche (?src=affiche) : noté pour l'administration
     sessions.adopt_token(db, user)                   # sa première session
     db.commit()
     chat.post_event(db, "👋 %s a rejoint le club !" % user.pseudo, user)
@@ -246,6 +248,7 @@ def me(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     bonus_unseen = collection_bonus.safe_unseen(db, user)    # récompenses secrètes (Prisme, Couronne noire) pas encore révélées
     presence.mark(user, "site")                               # joueurs connectés : /me est appelé toutes les 30 s par une page ouverte
     divisions.safe_check(db, user)                            # divisions de saison : récompense d'une montée pas encore versée (rattrapage)
+    comeback.safe_visit(db, user)                             # jour de visite ; bonus de retour après 7 jours d'absence
     welcome_info = welcome.status(db, user)              # pop-up de bienvenue d'un compte tout neuf (sinon None)
     tokens = pack_tokens_out(user)
     if user.is_test:
@@ -278,6 +281,7 @@ def me(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
             "coin": _safe_coin(db),                                # pièce cachée du jour (empreinte de la cachette, valeur, trouvée par…)
             "tickets": _safe_tickets(db, user),                    # tickets à gratter pas encore grattés
             "art_survey": _safe_art_survey(db, user),              # questionnaire des cartes Art : ouvert ? déjà répondu ?
+            "comeback": comeback.safe_state(db, user),             # bonus de retour à montrer ; pack des notifications déjà pris ?
             "draft_access": draft.has_access(db, user),           # mode draft (ouvert aux comptes choisis dans l'administration)
             "draft_week": draft_week.status(db),                  # semaine draft du mois (annonce, ouverte, terminée) : bandeau de l'onglet 1v1
             "features": features.flags_for(db, user),             # fonctions en essai : {nom: accès} (draft, pantheon…)
@@ -312,6 +316,7 @@ def me(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
             "coin": _safe_coin(db),                                # pièce cachée du jour (empreinte de la cachette, valeur, trouvée par…)
             "tickets": _safe_tickets(db, user),                    # tickets à gratter pas encore grattés
             "art_survey": _safe_art_survey(db, user),              # questionnaire des cartes Art : ouvert ? déjà répondu ?
+            "comeback": comeback.safe_state(db, user),             # bonus de retour à montrer ; pack des notifications déjà pris ?
             "draft_access": draft.has_access(db, user),           # mode draft (ouvert aux comptes choisis dans l'administration)
             "draft_week": draft_week.status(db),                  # semaine draft du mois (annonce, ouverte, terminée) : bandeau de l'onglet 1v1
             "features": features.flags_for(db, user),             # fonctions en essai : {nom: accès} (draft, pantheon…)
@@ -596,8 +601,10 @@ def push_subscribe(payload: schemas.PushSubscribeRequest, user: User = Depends(g
         db.add(sub)
     else:                                    # même appareil, mis à jour (ou autre compte sur le même appareil)
         sub.user_id, sub.p256dh, sub.auth, sub.failures = user.id, payload.keys.p256dh, payload.keys.auth, 0
+    db.flush()
+    reward = comeback.push_reward(db, user)          # premier abonnement du compte : un pack rare, une seule fois
     db.commit()
-    return {"status": "ok", "devices": push.device_count(db, user.id)}
+    return {"status": "ok", "devices": push.device_count(db, user.id), "reward": reward}
 
 
 @app.post("/push/unsubscribe")
@@ -1106,6 +1113,7 @@ def admin_delete_user(payload: schemas.AdminDeleteUserRequest, db: Session = Dep
     referral.on_user_deleted(db, user.id)                                                 # son code et ses parrainages
     hidden_coin.on_user_deleted(db, user.id)                                              # la pièce cachée qu'il a trouvée reste prise
     scratch.on_user_deleted(db, user.id)                                                  # ses tickets à gratter
+    comeback.on_user_deleted(db, user.id)                                                 # ses bonus de retour
     art_survey.on_user_deleted(db, user.id)                                               # sa réponse au questionnaire des cartes Art
     minigame.on_user_deleted(db, user.id)                                                 # son mini-jeu du jour                                               # sa progression dans le Pass
     club.on_user_deleted(db, user.id)                                                     # ses matchs contre le club
@@ -2410,4 +2418,5 @@ async def _startup():
         db.close()
     tactic_trends.run_backfill(SessionLocal)              # tendances des tactiques : reprise des anciens matchs (une seule fois)
     loup.run_backfill(SessionLocal)                       # la meute : matchs déjà joués avec un Loup (une seule fois)
+    comeback.run_backfill(SessionLocal)                   # bonus de retour : dernier jour de visite repris des connexions (une seule fois)
     asyncio.create_task(_weekly_loop())
