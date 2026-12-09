@@ -70,7 +70,7 @@ app.include_router(poppers.router)              # poppers au shop : une personne
 app.include_router(fatigue_gel.router)          # gel de fatigue au shop : 5 matchs 1v1 sans fatigue (50 crédits, le prix double à chaque achat du jour)
 app.include_router(features.router)             # fonctions en essai : cachées aux joueurs sauf aux comptes choisis, sorties ensemble
 app.include_router(secret_achievements.router)  # Succès secrets (en essai)
-app.include_router(art_cards.router)            # Cartes Art : illustration de chaque joueur, 1 carte tirée sur 1000 (en essai)
+app.include_router(art_cards.router)            # Cartes Art : illustration de chaque joueur, 1 carte tirée sur 400, la 1re garantie au 40e pack (en essai)
 app.include_router(communaute.router)           # Cartes de la communauté : propositions, tri par l'admin, vote du jour (en essai)
 app.include_router(pantheon.router)             # Panthéon : palmarès des saisons et des tournois, records du jeu et du club (en essai)
 app.include_router(duel_stats.router)           # mes stats 1v1 (bilan, face à face, cartes, buteurs), visibles par moi seul

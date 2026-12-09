@@ -56,7 +56,7 @@ class Tier(str, enum.Enum):
     numerotee = "numerotee"  # exemplaire NUMÉROTÉ d'une série limitée (n° 12/22) : jamais dans les packs, une seule carte par exemplaire (voir numbered.py)
     saison = "saison"      # carte EXCLUSIVE du podium d'une saison 1v1 : jamais dans les packs (voir seasons.py)
     legendaire = "legendaire"
-    art = "art"            # carte ART : illustration artistique d'un joueur, la plus rare des packs (1 carte tirée sur 1000), collection seulement (art_cards.py)
+    art = "art"            # carte ART : illustration artistique d'un joueur, la plus rare des packs (1 carte tirée sur 400), collection seulement (art_cards.py)
 
 
 class Player(Base):

@@ -425,7 +425,7 @@ def open_pack_for_user(db: Session, user: User, pack_type: str = "free") -> dict
         plan = [(t, weights) for t in tiers_to_draw]
 
     from . import art_cards
-    art_draw = art_cards.drawer(db, user)        # carte Art : 1 chance sur 1000 par carte tirée de remplacer la carte (None sans accès)
+    art_draw = art_cards.drawer(db, user)        # carte Art : 1 chance sur 400 par carte tirée de remplacer la carte, 1re garantie au 40e pack (None sans accès)
     arts = []
     cards_won = []
     new_flags = []

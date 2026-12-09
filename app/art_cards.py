@@ -8,8 +8,11 @@ la carte la plus rare du jeu (plus rare que la légendaire).
 - Carte de COLLECTION : ne joue nulle part (1v1, tournoi, défi du club, draft), pas de note, pas de niveau. Se vend, s'échange,
   part aux enchères. Hors du % de collection et de la complétion (`game_logic.hidden_collection_tiers`).
 - Tirage : chaque carte tirée dans un pack (gratuit, shop, match, ultra, packs joueur ; pas les packs d'édition du Pass) a
-  1 chance sur `one_in` (défaut `ONE_IN` = 1000, réglable sans déploiement) d'être remplacée par l'Art d'un joueur tiré au hasard
-  parmi ceux qui ont une image. Événement « art_week » (onglet Événements) : chance ×`WEEK_FACTOR` (= 2).
+  1 chance sur `one_in` (défaut `ONE_IN` = 400 depuis le 09/12/2026, avant 1000 ; réglable sans déploiement) d'être remplacée par l'Art
+  d'un joueur tiré au hasard parmi ceux qui ont une image. Événement « art_week » (onglet Événements) : chance ×`WEEK_FACTOR` (= 2).
+- Première Art garantie (branche `art-premiere-garantie`, 09/12/2026, demandé par Théo : à 1 sur 1000, la moitié des joueurs
+  n'en aurait eu aucune) : tant qu'un joueur n'a jamais tiré ni possédé d'Art, chaque pack ouvert avec accès compte
+  (`user_counters` « art_pity ») ; au `PITY_PACKS` = 40e, la 1re carte du pack est forcément un Art. Ensuite, le hasard seul.
   Repère : une légendaire sort à 1 carte sur ~670 dans le pack classique, 1 sur ~330 dans le pack match.
 - Fonction en essai `art` (`features.FEATURES`) : sans accès, jamais tirée, cachée de la collection (ni case « ? ») et des
   échanges ; pas d'annonce dans le chat tant qu'elle n'est pas ouverte à tous.
@@ -39,7 +42,9 @@ from . import game_logic, features
 router = APIRouter()
 
 FEATURE = "art"
-ONE_IN = 1000              # 1 chance sur 1000 par carte tirée (≈ 27 Arts par mois pour ~8 500 packs)
+ONE_IN = 400               # 1 chance sur 400 par carte tirée (≈ 110 Arts du 10 au 31/12/2026 d'après la sauvegarde ; 1000 avant le 09/12/2026)
+PITY_PACKS = 40            # première Art garantie au plus tard au 40e pack ouvert sans en avoir jamais eu
+PITY_KEY = "art_pity"      # user_counters : packs ouverts (avec accès) sans avoir jamais eu d'Art
 WEEK_FACTOR = 2            # événement « art_week » : chance doublée
 KINDS = ("joueur", "fan")    # qui peut avoir sa carte Art (ni mascotte, ni équipement, ni carte de collection)
 SETTING = "art_cards"      # app_settings : {"one_in": N}
@@ -125,13 +130,29 @@ def drawer(db: Session, user) -> Optional[callable]:
         p = chance(db)
     except Exception:
         return None
+    state = {"force": False}
+    try:
+        if not has_had_art(db, user):                   # première Art garantie : ce pack compte
+            from . import profiles
+            profiles.bump(db, user, PITY_KEY)
+            state["force"] = profiles._counter(db, user.id, PITY_KEY) >= PITY_PACKS
+    except Exception:
+        pass
 
     def draw(taken: set):
-        if RNG.random() >= p:
+        forced, state["force"] = state["force"], False
+        if not forced and RNG.random() >= p:
             return None
         free = [c for c in cards if c.id not in taken]
         return RNG.choice(free) if free else None
     return draw
+
+
+def has_had_art(db: Session, user) -> bool:
+    """Le joueur a-t-il déjà tiré une carte Art, ou en possède-t-il une (achat, échange) ?"""
+    if db.query(ArtDraw.id).filter_by(user_id=user.id).first() is not None:
+        return True
+    return db.query(OwnedCard.id).join(Card).filter(OwnedCard.user_id == user.id, Card.tier == Tier.art, OwnedCard.quantity > 0).first() is not None
 
 
 def record(db: Session, user: User, cards: list, pack: str) -> None:
@@ -240,6 +261,6 @@ def admin_view(db: Session = Depends(get_db)):
     rows = [{"joueur": p.name + (" (fan)" if game_logic.card_kind(p) == "fan" else ""), "image": game_logic.tier_photos(p).get("art") or "— (pas encore)", "tirée": drawn.get(cards[p.id].id, 0) if p.id in cards else 0,
              "détenteurs": ", ".join(owners.get(cards[p.id].id, [])) if p.id in cards else ""} for p in real]
     s = features.get(db, FEATURE)
-    return {"one_in": one_in(db), "semaine_art": week_active(db), "chance_actuelle": "1 sur %d" % round(1 / chance(db)),
+    return {"one_in": one_in(db), "semaine_art": week_active(db), "chance_actuelle": "1 sur %d" % round(1 / chance(db)), "premiere_garantie_au_pack": PITY_PACKS,
             "ouvert_a_tous": bool(s["public"]), "comptes_essai": s["allowed"],
             "avec_image": sum(1 for p in real if has_image(p)), "joueurs": len(real), "tirages": sum(drawn.values()), "cartes": rows}

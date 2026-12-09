@@ -3247,7 +3247,7 @@
     const { board, els } = apBoard(L, d.pieces, -1);
     const sub = document.createElement('div'); sub.className = 'ap-sub';
     const complete = d.owned === d.total;
-    sub.innerHTML = (complete ? '🏆 Puzzle complet ! ' : d.owned ? 'Pièces trouvées : ' : (d.mine ? 'Aucune pièce pour l\'instant : une carte sur 1000 dans tes packs est une Art. ' : 'Aucune pièce pour l\'instant. ')) + apCounter(d);
+    sub.innerHTML = (complete ? '🏆 Puzzle complet ! ' : d.owned ? 'Pièces trouvées : ' : (d.mine ? 'Aucune pièce pour l\'instant : une carte sur 400 dans tes packs est une Art, et ta première arrive au plus tard au 40e pack. ' : 'Aucune pièce pour l\'instant. ')) + apCounter(d);
     const btn = document.createElement('button'); btn.className = 'ap-btn'; btn.type = 'button'; btn.textContent = 'Fermer'; btn.onclick = close;
     ov.append(title, board, sub, btn);
     setTimeout(() => title.classList.add('ap-show'), 150);
@@ -3338,7 +3338,7 @@
   }
 
   // ---------- Numéro de version : « Site » (cette page) et « Serveur » doivent afficher le MÊME numéro ----------
-  const SITE_VERSION = '2026.12.09.2';
+  const SITE_VERSION = '2026.12.09.3';
   (async function showVersions(){
     const el = document.getElementById('siteVersionText'); if (!el) return;
     let srv = null; try { srv = (await (await fetch(API_BASE + '/version')).json()).version; } catch(e) { srv = null; }

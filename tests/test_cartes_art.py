@@ -67,7 +67,7 @@ ok(fan_ok, "l'Art d'un fan ne joue pas (ni sur le terrain ni comme Fan)")
 photo("Supporter Art", ""); db.expire_all()
 
 print("2) CHANCE ET SEMAINE ART")
-ok(AC.one_in(db) == 1000 and abs(AC.chance(db) - 0.001) < 1e-12, "1 chance sur 1000 par défaut")
+ok(AC.one_in(db) == 400 and abs(AC.chance(db) - 0.0025) < 1e-12, "1 chance sur 400 par défaut")
 ok(c.post("/admin/art-settings", json={"one_in": 500}, headers=A).status_code == 200 and AC.one_in(db) == 500, "chance réglable sans déploiement (1 sur 500)")
 ok(c.post("/admin/art-settings", json={"one_in": 1}, headers=A).status_code == 422, "valeur absurde refusée")
 c.post("/admin/art-settings", json={"one_in": 1000}, headers=A)
