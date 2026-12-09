@@ -14,9 +14,15 @@ la carte la plus rare du jeu (plus rare que la légendaire).
 - Fonction en essai `art` (`features.FEATURES`) : sans accès, jamais tirée, cachée de la collection (ni case « ? ») et des
   échanges ; pas d'annonce dans le chat tant qu'elle n'est pas ouverte à tous.
 - Chaque Art tiré est noté (`art_draws`) et annoncé dans le chat (« 🎨 X a tiré l'Art de Y ! ») une fois la fonction ouverte à tous.
+- Puzzle Art (branche `puzzle-art`, 09/12/2026, demandé par Théo) : `GET /art/puzzle?pseudo=` (compte connecté avec accès) = une pièce
+  par carte Art du tirage, dans un ORDRE FIXE (`ORDER_SETTING`, app_settings) : les premières par ordre alphabétique, puis chaque
+  nouvelle Art À LA FIN (le puzzle grandit sans que les pièces déjà posées bougent). Une pièce pas possédée ne dit rien (ni nom, ni image).
+- Images en .webp : au démarrage, une seule fois (verrou job_runs `WEBP_LOCK`), l'image « art » des joueurs de `WEBP_READY`
+  passe de « /photos/x-art.png|jpeg » à « /photos/x-art.webp » (fichiers faits par outils/convertir_art_webp.py ; 80 Mo → 6 Mo).
 """
 import json
 import random
+import re
 from datetime import datetime
 from typing import Optional
 
@@ -27,7 +33,7 @@ from sqlalchemy.orm import Session
 
 from .database import Base, get_db
 from .models import AppSetting, Card, OwnedCard, Player, Tier, User, gen_id
-from .common import require_admin
+from .common import require_admin, optional_user
 from . import game_logic, features
 
 router = APIRouter()
@@ -38,6 +44,10 @@ WEEK_FACTOR = 2            # événement « art_week » : chance doublée
 KINDS = ("joueur", "fan")    # qui peut avoir sa carte Art (ni mascotte, ni équipement, ni carte de collection)
 SETTING = "art_cards"      # app_settings : {"one_in": N}
 RNG = random.Random()      # remplacé dans les tests
+ORDER_SETTING = "art_puzzle_order"   # app_settings : liste des identifiants des cartes Art, dans l'ordre du puzzle
+WEBP_LOCK = "art_webp_2026_12"        # job_runs : images Art passées en .webp (une seule fois)
+WEBP_READY = {"alexi", "arthur", "brice", "clement", "come", "eliott", "emrys", "eva", "fleur", "gaetan", "ilan", "leo", "lucas", "mael",
+              "marco", "martin", "matheo", "mathieu", "mathys", "matteo", "nath", "nico", "soel", "theo", "thibaud", "tim", "vincent", "yann"}
 
 
 class ArtDraw(Base):
@@ -157,6 +167,63 @@ def admin_settings(payload: ArtSettings, db: Session = Depends(get_db)):
         row.value = value
     db.commit()
     return {"status": "ok", "one_in": payload.one_in, "chance_pct": round(100 / payload.one_in, 3)}
+
+
+# ------------------------------------------------------------------ puzzle
+def puzzle_order(db: Session) -> list:
+    """Les cartes Art du tirage dans l'ordre du puzzle ; une nouvelle carte s'ajoute à la fin (enregistré, sans commit)."""
+    cards = pool(db)
+    row = db.get(AppSetting, ORDER_SETTING)
+    try:
+        saved = [str(x) for x in (json.loads(row.value) if row is not None else [])]
+    except (TypeError, ValueError):
+        saved = []
+    known = set(saved)
+    new = sorted((c for c in cards if c.id not in known), key=lambda c: c.player.name.lower())
+    if new:
+        saved += [c.id for c in new]
+        if row is None:
+            db.add(AppSetting(key=ORDER_SETTING, value=json.dumps(saved)))
+        else:
+            row.value = json.dumps(saved)
+        db.flush()
+    by_id = {c.id: c for c in cards}
+    return [by_id[i] for i in saved if i in by_id]
+
+
+@router.get("/art/puzzle")
+def puzzle(pseudo: Optional[str] = None, db: Session = Depends(get_db), user=Depends(optional_user)):
+    """Le puzzle Art d'un joueur (le sien sans pseudo). Une pièce manquante n'envoie ni nom ni image."""
+    if user is None:
+        raise HTTPException(status_code=401, detail="Connecte-toi pour voir le puzzle")
+    features.require(db, user, FEATURE)
+    target = user
+    if pseudo and pseudo != user.pseudo:
+        target = db.query(User).filter(User.pseudo == pseudo).first()
+        if target is None:
+            raise HTTPException(status_code=404, detail="Joueur introuvable")
+    order = puzzle_order(db)
+    db.commit()
+    ids = [c.id for c in order]
+    have = {cid for (cid,) in db.query(OwnedCard.card_id).filter(OwnedCard.user_id == target.id, OwnedCard.quantity > 0, OwnedCard.card_id.in_(ids)).all()} if ids else set()
+    pieces = [{"owned": True, "card_id": c.id, "name": c.player.name, "photo": game_logic.tier_photos(c.player).get("art")} if c.id in have else {"owned": False}
+              for c in order]
+    return {"pseudo": target.pseudo, "mine": target.id == user.id, "owned": len(have), "total": len(order), "pieces": pieces}
+
+
+def webp_once(db: Session) -> int:
+    """Une seule fois par base : les images Art déjà converties passent en .webp. Renvoie le nombre d'images changées."""
+    from .models import JobRun
+    if db.get(JobRun, WEBP_LOCK) is not None:
+        return 0
+    db.add(JobRun(name=WEBP_LOCK, last_run_at=datetime.utcnow()))
+    n = 0
+    for p in db.query(Player).filter(Player.tier_photos.isnot(None)).all():
+        m = re.fullmatch(r"/photos/([a-z]+)-art\.(png|jpe?g)", game_logic.tier_photos(p).get("art") or "", re.I)
+        if m and m.group(1).lower() in WEBP_READY:
+            game_logic.set_tier_photo(p, "art", "/photos/%s-art.webp" % m.group(1)); n += 1
+    db.commit()
+    return n
 
 
 @router.get("/admin/art", dependencies=[Depends(require_admin)])

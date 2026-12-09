@@ -656,6 +656,51 @@
   .art-note{margin:10px 0 0;font-size:13px;line-height:1.45;}
   .card-slot.glow-art .card-front{animation:glowLegendBox 1.3s ease-in-out infinite;}
   @media (prefers-reduced-motion: reduce){.art-frame,.art-sheen{animation:none !important;}}
+  /* Puzzle Art (art_cards.py, GET /art/puzzle) : une pièce par carte Art ; les bosses sont dans le liseré doré, l'illustration reste entière */
+  .ap-overlay{position:fixed;inset:0;z-index:9000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(10px,2vh,16px);padding:44px 8px 24px;background:radial-gradient(ellipse at 50% 45%,rgba(70,30,120,.97),rgba(10,4,24,.985) 70%);overflow:hidden;color:#fff;}
+  .ap-overlay > *{position:relative;z-index:1;flex-shrink:0;}
+  .ap-overlay.out{animation:apOut .6s ease forwards;}
+  @keyframes apOut{to{opacity:0;}}
+  .ap-rays{position:absolute !important;z-index:0 !important;left:50%;top:46%;width:170vmax;height:170vmax;margin:-85vmax 0 0 -85vmax;pointer-events:none;opacity:0;transition:opacity 1.2s ease;background:repeating-conic-gradient(from 0deg,rgba(255,211,110,.16) 0deg 5deg,transparent 5deg 15deg);-webkit-mask:radial-gradient(circle,#000 0,rgba(0,0,0,.6) 18%,transparent 48%);mask:radial-gradient(circle,#000 0,rgba(0,0,0,.6) 18%,transparent 48%);animation:apSpin 40s linear infinite;}
+  .ap-rays.on{opacity:1;}
+  @keyframes apSpin{to{transform:rotate(360deg);}}
+  .ap-title{font-size:clamp(22px,4.2vw,38px);font-weight:900;text-align:center;opacity:0;transform:translateY(14px) scale(.9);font-family:var(--font-display, inherit);}
+  .ap-title .g{background:linear-gradient(90deg,#ff6ec7,#ffd36e,#6ef3ff,#b07cff,#ff6ec7);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:apHue 6s linear infinite;}
+  @keyframes apHue{to{background-position:300% 0;}}
+  .ap-sub{font-size:clamp(13px,2vw,16px);color:#e9dcff;text-align:center;max-width:560px;padding:0 16px;opacity:0;transform:translateY(10px);min-height:1.3em;}
+  .ap-show{transition:opacity .8s ease,transform .8s cubic-bezier(.2,.9,.3,1.3);opacity:1 !important;transform:none !important;}
+  .ap-count{font-weight:900;color:#ffd36e;display:inline-block;}
+  .ap-count.pop{animation:apPop .7s cubic-bezier(.2,.9,.3,1.6);}
+  @keyframes apPop{40%{transform:scale(1.7);color:#fff;text-shadow:0 0 14px #ffd36e;}}
+  .ap-board{position:relative;}
+  .ap-frame{position:absolute;inset:-3px;border-radius:4px;pointer-events:none;border:3px solid #F0C24B;box-shadow:0 0 18px rgba(240,194,75,.35);transition:box-shadow 1s ease;z-index:3;}
+  .ap-board.done .ap-frame{box-shadow:0 0 36px 8px rgba(176,124,255,.65),0 0 90px 22px rgba(255,110,199,.3);}
+  .ap-piece{position:absolute;left:0;top:0;overflow:visible;will-change:transform;}
+  .ap-piece.owned{cursor:pointer;}
+  .ap-piece.new{z-index:4;}
+  .ap-piece.glow{animation:apGlow 1.4s ease 3;}
+  @keyframes apGlow{50%{filter:drop-shadow(0 0 10px #ffd36e) drop-shadow(0 0 22px #ff6ec7) brightness(1.25);}}
+  .ap-shine{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2;}
+  .ap-shine::before{content:"";position:absolute;top:-20%;bottom:-20%;width:30%;left:-60%;transform:skewX(-20deg);background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);}
+  .ap-board.sweep .ap-shine::before{animation:apSweep 1.6s ease-in-out;}
+  @keyframes apSweep{to{left:140%;}}
+  .ap-wave{position:absolute;border-radius:50%;border:4px solid #ffd36e;pointer-events:none;z-index:5;box-shadow:0 0 20px #ff6ec7,inset 0 0 20px #ff6ec7;}
+  .ap-flash{position:fixed;inset:0;z-index:9015;pointer-events:none;background:radial-gradient(circle at var(--x) var(--y),rgba(255,255,255,.85),rgba(255,211,110,.3) 25%,transparent 60%);}
+  .ap-name{position:fixed;z-index:9020;pointer-events:none;background:rgba(0,0,0,.75);border:1px solid #F0C24B;color:#fff;font-weight:800;padding:4px 10px;border-radius:999px;font-size:13px;transform:translate(-50%,-130%);display:none;}
+  .ap-btn{opacity:0;transform:translateY(10px);background:linear-gradient(135deg,#ffd36e,#ff6ec7);color:#2b0e3f;border:0;border-radius:999px;padding:12px 28px;font-weight:900;font-size:16px;cursor:pointer;box-shadow:0 6px 22px rgba(255,110,199,.45);}
+  .ap-skip{position:absolute !important;top:12px;right:14px;background:transparent;border:1px solid rgba(255,255,255,.4);color:#fff;border-radius:999px;padding:6px 12px;cursor:pointer;z-index:6 !important;}
+  .ap-spark{position:absolute;width:6px;height:6px;border-radius:50%;pointer-events:none;z-index:5;}
+  .ap-confetti{position:fixed;top:-20px;width:8px;height:14px;z-index:9012;pointer-events:none;border-radius:2px;}
+  .ap-card{position:fixed;left:50%;top:46%;z-index:9010;width:min(62vw,300px);aspect-ratio:720/1000;transform:translate(-50%,-50%) perspective(900px) scale(.15) rotateY(540deg);opacity:0;border-radius:14px;background-size:cover;background-position:center;box-shadow:0 0 0 3px #ffd36e,0 0 70px 20px rgba(255,110,199,.55);overflow:hidden;}
+  .ap-card::after{content:"";position:absolute;top:-30%;bottom:-30%;width:40%;left:-70%;transform:skewX(-18deg);background:linear-gradient(90deg,transparent,rgba(255,255,255,.15),rgba(255,110,199,.35),rgba(110,243,255,.35),rgba(255,255,255,.15),transparent);}
+  .ap-card.in{transition:transform 1.5s cubic-bezier(.15,.85,.25,1.15),opacity .5s;transform:translate(-50%,-50%) perspective(900px) scale(1) rotateY(0);opacity:1;}
+  .ap-card.in::after{animation:apSweep 1.8s ease-in-out 1.4s 2;}
+  .ap-card.float{animation:apFloat 2.4s ease-in-out infinite;}
+  @keyframes apFloat{50%{margin-top:-10px;box-shadow:0 0 0 3px #ffd36e,0 0 90px 30px rgba(176,124,255,.6);}}
+  .ap-card.away{transition:opacity .5s ease;opacity:0;}
+  .ap-card-name{position:fixed;left:50%;top:calc(46% + min(62vw,300px) * .72 + 22px);transform:translateX(-50%) translateY(14px);z-index:9010;font-size:22px;font-weight:900;opacity:0;white-space:nowrap;color:#fff;text-shadow:0 0 18px rgba(255,110,199,.8);}
+  .ap-open-btn{margin-left:8px;font-size:13px;}
+  @media (prefers-reduced-motion: reduce){.ap-rays,.ap-title .g,.ap-card.float,.ap-piece.glow{animation:none !important;}}
   .card-front.tier-epique{background:linear-gradient(160deg,var(--epique-2),var(--epique-1));color:var(--epique-text);}
   .card-front.tier-legendaire{background:linear-gradient(160deg,var(--legend-2),var(--legend-1));color:var(--legend-text);}
   .card-front.tier-gold{background:linear-gradient(160deg,var(--gold-2),var(--gold-1));color:var(--gold-text);}
@@ -2967,7 +3012,7 @@
       '<div class="showcase-row" id="profShowcase"></div><div id="profShowcaseEditor"></div>' +
       '<div class="profile-section">Succès<small>' + p.badges.earned + ' niveau' + (p.badges.earned > 1 ? 'x' : '') + ' sur ' + p.badges.total + '</small></div>' + achievementsHTML + secretsHTML(p, secrets) +
       '<div class="profile-section">Raretés<small>packs ouverts : ' + p.packs_opened + (p.best_streak ? ' · meilleure série : ' + p.best_streak + ' j' : '') + '</small></div><div class="tier-bars">' + tiersHTML + '</div>' +
-      '<div class="share-actions" style="margin-top:18px;"><button class="btn-secondary" type="button" id="profCollection">' + (mine ? 'Voir ma collection' : 'Voir sa collection') + '</button>' + (mine ? '<button class="btn-secondary" type="button" id="profShare">📤 Partager mon profil en image</button><button class="btn-secondary" type="button" id="profInvite">🤝 Inviter un ami</button><button class="btn-secondary" type="button" id="profCosm">🎨 Titre et cadre</button>' + (p.avatar ? '<button class="btn-secondary" type="button" id="profPhotoDel">🗑️ Retirer ma photo</button>' : '') : '') + (mine ? '' : '<button class="btn-primary" type="button" id="profChallenge">⚔️ Défier ' + escapeHtml(p.pseudo) + '</button>' + (meInfo ? '<button class="btn-secondary" type="button" id="profCompare">🔄 Comparer nos collections</button>' : '') + '') + '</div>';
+      '<div class="share-actions" style="margin-top:18px;"><button class="btn-secondary" type="button" id="profCollection">' + (mine ? 'Voir ma collection' : 'Voir sa collection') + '</button>' + (meInfo && meInfo.features && meInfo.features.art ? '<button class="btn-secondary" type="button" id="profPuzzle">🧩 ' + (mine ? 'Mon puzzle Art' : 'Son puzzle Art') + '</button>' : '') + (mine ? '<button class="btn-secondary" type="button" id="profShare">📤 Partager mon profil en image</button><button class="btn-secondary" type="button" id="profInvite">🤝 Inviter un ami</button><button class="btn-secondary" type="button" id="profCosm">🎨 Titre et cadre</button>' + (p.avatar ? '<button class="btn-secondary" type="button" id="profPhotoDel">🗑️ Retirer ma photo</button>' : '') : '') + (mine ? '' : '<button class="btn-primary" type="button" id="profChallenge">⚔️ Défier ' + escapeHtml(p.pseudo) + '</button>' + (meInfo ? '<button class="btn-secondary" type="button" id="profCompare">🔄 Comparer nos collections</button>' : '') + '') + '</div>';
     const row = document.getElementById('profShowcase');
     if (!p.showcase.length) row.innerHTML = '<p class="muted">Aucune carte pour l\'instant.</p>';
     p.showcase.forEach(c => { const el = makeMiniCard(c, { hideCount: true }); el.style.cursor = 'default'; row.appendChild(el); });
@@ -2980,6 +3025,7 @@
     if (mine) document.getElementById('profShowcaseEdit').addEventListener('click', () => editShowcase(p));
     else document.getElementById('profChallenge').addEventListener('click', () => { closeUserCollectionModal(); startChallenge(p.pseudo, null); });
     if (!mine && byId('profCompare')) byId('profCompare').addEventListener('click', () => openCompare(p.pseudo));
+    if (byId('profPuzzle')) byId('profPuzzle').addEventListener('click', () => openArtPuzzle(mine ? null : p.pseudo));
   }
   async function editShowcase(p){
     const box = document.getElementById('profShowcaseEditor');
@@ -3047,8 +3093,252 @@
     byId('userCollectionModal').style.display = 'flex';
   }
 
+  // ---------- Puzzle Art (art_cards.py, GET /art/puzzle) : une pièce par carte Art, ordre fixe (une nouvelle Art s'ajoute au bout) ----------
+  // Les bosses et les creux sont dans le liseré doré de chaque pièce : l'illustration reste un rectangle entier. S'ouvre toujours en
+  // animation (collection, profil) ; une Art tirée dans un pack vient se poser dans le puzzle (playArtDraw, après l'ouverture du pack).
+  const AP = {
+    TAB: [[.37,0],[.41,0,.43,-.15,.40,-.35],[.35,-.75,.43,-1,.5,-1],[.57,-1,.65,-.75,.60,-.35],[.57,-.15,.59,0,.63,0],[1,0]],
+    CROP: .04,                                  // on coupe le cadre argenté de l'illustration, le dessin reste entier
+    NS: 'http://www.w3.org/2000/svg',
+    tip: null,
+  };
+  const apReduce = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  function apEdge(S, u, n, L, H, dir){
+    if (!dir) return ' L' + (S[0] + u[0] * L) + ',' + (S[1] + u[1] * L);
+    const P = (x, y) => (S[0] + u[0] * x * L - n[0] * y * H * dir) + ',' + (S[1] + u[1] * x * L - n[1] * y * H * dir);
+    let d = ' L' + P(AP.TAB[0][0], AP.TAB[0][1]);
+    for (let i = 1; i <= 4; i++) { const t = AP.TAB[i]; d += ' C' + P(t[0], t[1]) + ' ' + P(t[2], t[3]) + ' ' + P(t[4], t[5]); }
+    return d + ' L' + P(1, 0);
+  }
+  function apPath(w, h, m, H, e){
+    return 'M' + m + ',' + m + apEdge([m, m], [1, 0], [0, -1], w, H, e.top) + apEdge([m + w, m], [0, 1], [1, 0], h, H, e.right) +
+      apEdge([m + w, m + h], [-1, 0], [0, 1], w, H, e.bottom) + apEdge([m, m + h], [0, -1], [-1, 0], h, H, e.left) + ' Z';
+  }
+  function apBump(key){ let h = 2166136261; for (const ch of key) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return (h >>> 0) % 2 ? 1 : -1; }   // toujours le même pour un même bord
+  function apDims(cw){ const H = Math.round(cw * .10), B = H + Math.max(3, Math.round(cw * .03)); return { H, B, ch: Math.round((cw - 2 * B) / .72 + 2 * B) }; }
+  function apLayout(n){
+    const vw = window.innerWidth, vh = window.innerHeight, room = vh < 700 ? 230 : 260;
+    const cols = Math.max(1, Math.min(n, vw >= 600 ? 7 : 5)), rows = Math.max(1, Math.ceil(n / cols));    // colonnes fixes : le puzzle grandit vers le bas
+    let cw = Math.floor((vw * .94) / cols);
+    while (cw > 30 && rows * apDims(cw).ch > vh - room) cw--;
+    const d = apDims(cw);
+    return { cols, rows, cw, ch: d.ch, H: d.H, B: d.B, m: d.H + 2, n };
+  }
+  function apPiece(i, L, piece, state){        // state : owned | locked | empty
+    const r = Math.floor(i / L.cols), c = i % L.cols, m = L.m, W = L.cw + 2 * m, Hh = L.ch + 2 * m;
+    const e = { top: r === 0 ? 0 : -apBump('h' + (r - 1) + ':' + c), bottom: r === L.rows - 1 ? 0 : apBump('h' + r + ':' + c),
+                left: c === 0 ? 0 : -apBump('v' + r + ':' + (c - 1)), right: c === L.cols - 1 ? 0 : apBump('v' + r + ':' + c) };
+    const d = apPath(L.cw, L.ch, m, L.H, e), id = 'apc' + Math.random().toString(36).slice(2, 9);
+    const ix = m + L.B, iy = m + L.B, iw = L.cw - 2 * L.B, ih = L.ch - 2 * L.B, rx = Math.max(2, L.cw * .03);
+    const svg = document.createElementNS(AP.NS, 'svg');
+    svg.setAttribute('class', 'ap-piece ' + state); svg.setAttribute('width', W); svg.setAttribute('height', Hh); svg.setAttribute('viewBox', '0 0 ' + W + ' ' + Hh);
+    let h;
+    if (state === 'empty') h = '<path d="' + d + '" fill="rgba(255,255,255,.025)" stroke="rgba(255,255,255,.12)" stroke-dasharray="4 4"/>';
+    else {
+      const own = state === 'owned';
+      h = '<path d="' + d + '" fill="url(#' + (own ? 'apGold' : 'apLock') + ')" stroke="rgba(0,0,0,.55)" stroke-width="1.5"/>' +
+        '<path d="' + d + '" fill="none" stroke="' + (own ? 'rgba(255,255,255,.55)' : 'rgba(255,255,255,.08)') + '" stroke-width=".8" transform="translate(.8 .8)"/>' +
+        '<defs><clipPath id="' + id + '"><rect x="' + ix + '" y="' + iy + '" width="' + iw + '" height="' + ih + '" rx="' + rx + '"/></clipPath></defs>';
+      if (own) {
+        const w2 = iw / (1 - 2 * AP.CROP), h2 = ih / (1 - 2 * AP.CROP);
+        h += '<image href="' + escapeHtml((piece.photo || '')) + '" x="' + (ix - (w2 - iw) / 2) + '" y="' + (iy - (h2 - ih) / 2) + '" width="' + w2 + '" height="' + h2 + '" preserveAspectRatio="xMidYMid slice" clip-path="url(#' + id + ')"/>';
+      } else {
+        h += '<rect x="' + ix + '" y="' + iy + '" width="' + iw + '" height="' + ih + '" rx="' + rx + '" fill="#07030f"/>' +
+          '<text x="' + (ix + iw / 2) + '" y="' + (iy + ih / 2 + iw * .17) + '" text-anchor="middle" font-size="' + iw * .5 + '" font-weight="900" fill="rgba(255,255,255,.16)">?</text>';
+      }
+      h += '<rect x="' + ix + '" y="' + iy + '" width="' + iw + '" height="' + ih + '" rx="' + rx + '" fill="none" stroke="rgba(0,0,0,.6)" stroke-width="2"/>';
+    }
+    svg.innerHTML = h;
+    svg.dataset.x = c * L.cw - m; svg.dataset.y = r * L.ch - m;
+    svg.style.transform = 'translate(' + svg.dataset.x + 'px,' + svg.dataset.y + 'px)';
+    if (state === 'owned' && piece) apHover(svg, piece);
+    return svg;
+  }
+  function apHover(p, piece){
+    p.addEventListener('mousemove', ev => { const t = AP.tip; if (!t) return; t.style.display = 'block'; t.textContent = '🎨 ' + piece.name; t.style.left = ev.clientX + 'px'; t.style.top = ev.clientY + 'px'; });
+    p.addEventListener('mouseleave', () => { if (AP.tip) AP.tip.style.display = 'none'; });
+    p.addEventListener('click', () => openCardViewer({ player_name: piece.name, tier: 'art', poste: '', player_photo_url: piece.photo, photo_size: 'maxi' }));    // la carte en grand, par-dessus le puzzle
+  }
+  function apDefs(){
+    if (document.getElementById('apDefs')) return;
+    const s = document.createElementNS(AP.NS, 'svg'); s.id = 'apDefs'; s.setAttribute('width', '0'); s.setAttribute('height', '0'); s.style.position = 'absolute';
+    s.innerHTML = '<defs><linearGradient id="apGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff4c8"/><stop offset=".25" stop-color="#f0c24b"/><stop offset=".5" stop-color="#b9831a"/><stop offset=".75" stop-color="#ffe28e"/><stop offset="1" stop-color="#a8720f"/></linearGradient>' +
+      '<linearGradient id="apLock" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2c1b4a"/><stop offset="1" stop-color="#150b28"/></linearGradient></defs>';
+    document.body.appendChild(s);
+  }
+  function apOverlay(){
+    apDefs();
+    document.querySelectorAll('.ap-overlay,.ap-name,.ap-card,.ap-card-name,.ap-confetti,.ap-flash').forEach(x => x.remove());
+    const ov = document.createElement('div'); ov.className = 'ap-overlay';
+    const rays = document.createElement('div'); rays.className = 'ap-rays';
+    const skip = document.createElement('button'); skip.className = 'ap-skip'; skip.type = 'button'; skip.textContent = 'Fermer ✕';
+    ov.append(rays, skip); document.body.appendChild(ov);
+    AP.tip = document.createElement('div'); AP.tip.className = 'ap-name'; document.body.appendChild(AP.tip);
+    const close = () => { document.removeEventListener('keydown', onKey); ov.classList.add('out'); document.querySelectorAll('.ap-name,.ap-card,.ap-card-name,.ap-confetti').forEach(x => x.remove()); setTimeout(() => ov.remove(), 600); };
+    const onKey = e => { if (e.key === 'Escape' && !document.querySelector('.cv-overlay')) close(); };
+    document.addEventListener('keydown', onKey);
+    skip.onclick = close;
+    requestAnimationFrame(() => rays.classList.add('on'));
+    return { ov, close };
+  }
+  function apBoard(L, pieces, newIndex){
+    const board = document.createElement('div'); board.className = 'ap-board';
+    board.style.width = L.cols * L.cw + 'px'; board.style.height = L.rows * L.ch + 'px';
+    const els = [];
+    for (let i = 0; i < L.cols * L.rows; i++) {
+      const pc = pieces[i], st = !pc ? 'empty' : (pc.owned && i !== newIndex ? 'owned' : 'locked');
+      const el = apPiece(i, L, pc, st); board.appendChild(el); els.push(el);
+    }
+    const shine = document.createElement('div'); shine.className = 'ap-shine'; board.appendChild(shine);
+    const frame = document.createElement('div'); frame.className = 'ap-frame'; board.appendChild(frame);
+    return { board, els };
+  }
+  function apSparks(host, cx, cy, n, big, fixed){
+    const colors = ['#ffd36e', '#ff6ec7', '#6ef3ff', '#b07cff', '#ffffff'];
+    for (let k = 0; k < n; k++) {
+      const s = document.createElement('div'); s.className = 'ap-spark'; s.style.left = cx + 'px'; s.style.top = cy + 'px';
+      s.style.background = colors[k % colors.length]; s.style.boxShadow = '0 0 8px ' + colors[k % colors.length];
+      if (fixed) { s.style.position = 'fixed'; s.style.zIndex = 9011; }
+      host.appendChild(s);
+      const a = Math.random() * Math.PI * 2, d = big ? 100 + Math.random() * 260 : 18 + Math.random() * 40;
+      s.animate([{ transform: 'translate(0,0) scale(1.4)', opacity: 1 }, { transform: 'translate(' + Math.cos(a) * d + 'px,' + Math.sin(a) * d + 'px) scale(0)', opacity: 0 }],
+        { duration: big ? 1500 : 700, easing: 'cubic-bezier(.1,.7,.3,1)' }).onfinish = () => s.remove();
+    }
+  }
+  function apConfetti(n){
+    const colors = ['#ffd36e', '#ff6ec7', '#6ef3ff', '#b07cff', '#ffffff', '#F0C24B'];
+    for (let k = 0; k < n; k++) {
+      const c = document.createElement('div'); c.className = 'ap-confetti'; c.style.left = Math.random() * 100 + 'vw'; c.style.background = colors[k % colors.length];
+      document.body.appendChild(c);
+      const drift = (Math.random() * 2 - 1) * 160, rot = (Math.random() * 2 - 1) * 900;
+      c.animate([{ transform: 'translate(0,0) rotate(0)' }, { transform: 'translate(' + drift + 'px,' + (window.innerHeight + 60) + 'px) rotate(' + rot + 'deg)' }],
+        { duration: 2600 + Math.random() * 2000, delay: Math.random() * 700, easing: 'cubic-bezier(.3,.6,.5,1)', fill: 'backwards' }).onfinish = () => c.remove();
+    }
+  }
+  function apWave(board, x, y, size, delay){
+    const w = document.createElement('div'); w.className = 'ap-wave';
+    w.style.left = x - size / 2 + 'px'; w.style.top = y - size / 2 + 'px'; w.style.width = w.style.height = size + 'px';
+    board.appendChild(w);
+    w.animate([{ transform: 'scale(.1)', opacity: 1 }, { transform: 'scale(1)', opacity: 0 }], { duration: 1100, delay, easing: 'cubic-bezier(.1,.7,.3,1)', fill: 'backwards' }).onfinish = () => w.remove();
+  }
+  function apFlash(x, y){
+    const f = document.createElement('div'); f.className = 'ap-flash'; f.style.setProperty('--x', x + 'px'); f.style.setProperty('--y', y + 'px');
+    document.body.appendChild(f);
+    f.animate([{ opacity: 0 }, { opacity: 1, offset: .2 }, { opacity: 0 }], { duration: 700, easing: 'ease-out' }).onfinish = () => f.remove();
+  }
+  function apTrail(el, ov){                    // traînée d'étincelles derrière la pièce qui vole
+    let last = 0;
+    const step = t => {
+      if (!el.isConnected || !ov.isConnected || el.dataset.landed) return;
+      if (t - last > 28) { last = t; const r = el.getBoundingClientRect(); apSparks(document.body, r.left + r.width / 2 + (Math.random() - .5) * r.width * .6, r.top + r.height / 2 + (Math.random() - .5) * r.height * .6, 2, false, true); }
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+  const apCounter = d => '<span class="ap-count">' + d.owned + ' / ' + d.total + '</span>';
+
+  // le puzzle d'un joueur (le mien sans pseudo), qui se construit sous les yeux : les cases noires, puis les pièces qui arrivent
+  async function openArtPuzzle(pseudo){
+    let d; try { d = await api('/art/puzzle' + (pseudo ? '?pseudo=' + encodeURIComponent(pseudo) : '')); } catch(e) { toast(e.message); return; }
+    if (!d.total) { toast('Aucune carte Art pour l\'instant.'); return; }
+    const { ov, close } = apOverlay(), L = apLayout(d.total), slow = !apReduce();
+    const title = document.createElement('div'); title.className = 'ap-title';
+    title.innerHTML = '🧩 <span class="g">' + (d.mine ? 'Mon puzzle Art' : 'Puzzle Art de ' + escapeHtml(d.pseudo)) + '</span>';
+    const { board, els } = apBoard(L, d.pieces, -1);
+    const sub = document.createElement('div'); sub.className = 'ap-sub';
+    const complete = d.owned === d.total;
+    sub.innerHTML = (complete ? '🏆 Puzzle complet ! ' : d.owned ? 'Pièces trouvées : ' : (d.mine ? 'Aucune pièce pour l\'instant : une carte sur 1000 dans tes packs est une Art. ' : 'Aucune pièce pour l\'instant. ')) + apCounter(d);
+    const btn = document.createElement('button'); btn.className = 'ap-btn'; btn.type = 'button'; btn.textContent = 'Fermer'; btn.onclick = close;
+    ov.append(title, board, sub, btn);
+    setTimeout(() => title.classList.add('ap-show'), 150);
+    const done = () => {
+      if (!ov.isConnected) return;
+      board.classList.add('sweep'); if (complete) board.classList.add('done');
+      if (d.owned) { const br = board.getBoundingClientRect(); apFlash(br.left + br.width / 2, br.top + br.height / 2); apSparks(board, L.cols * L.cw / 2, L.rows * L.ch / 2, complete ? 70 : 40, true); apConfetti(complete ? 140 : 50); }
+      sub.classList.add('ap-show'); const cnt = sub.querySelector('.ap-count'); if (cnt) cnt.classList.add('pop');
+      setTimeout(() => btn.classList.add('ap-show'), 700);
+    };
+    if (!slow) return done();
+    // 1) les cases apparaissent en vague, en diagonale
+    const owned = [];
+    els.forEach((p, i) => {
+      if (p.classList.contains('owned')) { owned.push(i); p.style.opacity = '0'; return; }
+      const x = +p.dataset.x, y = +p.dataset.y, k = Math.floor(i / L.cols) + i % L.cols;
+      p.animate([{ transform: 'translate(' + x + 'px,' + y + 'px) scale(.2)', opacity: 0 }, { transform: 'translate(' + x + 'px,' + y + 'px) scale(1.06)', opacity: 1, offset: .7 }, { transform: 'translate(' + x + 'px,' + y + 'px) scale(1)', opacity: 1 }],
+        { duration: 600, delay: 300 + k * 70, easing: 'ease-out', fill: 'backwards' });
+    });
+    // 2) les pièces trouvées arrivent de tous les côtés et se posent
+    const start = 500 + (L.rows + L.cols) * 70, step = owned.length ? Math.min(160, 2600 / owned.length) : 0;
+    if (!owned.length) { setTimeout(done, start + 300); return; }
+    const order = owned.slice().sort(() => Math.random() - .5); let left = owned.length;
+    order.forEach((i, k) => {
+      const p = els[i], x = +p.dataset.x, y = +p.dataset.y, a = Math.random() * Math.PI * 2, dist = Math.max(window.innerWidth, window.innerHeight) * .9, rot = (Math.random() * 2 - 1) * 300;
+      p.animate([
+        { transform: 'translate(' + (x + Math.cos(a) * dist) + 'px,' + (y + Math.sin(a) * dist) + 'px) rotate(' + rot + 'deg) scale(.4)', opacity: 0 },
+        { opacity: 1, offset: .12 },
+        { transform: 'translate(' + x + 'px,' + (y - 16) + 'px) rotate(' + (rot > 0 ? -5 : 5) + 'deg) scale(1.14)', offset: .78 },
+        { transform: 'translate(' + x + 'px,' + y + 'px) rotate(0) scale(1)', opacity: 1 },
+      ], { duration: 1300, delay: start + k * step, easing: 'cubic-bezier(.2,.8,.25,1)', fill: 'forwards' }).onfinish = () => {
+        p.style.opacity = '1'; if (ov.isConnected) apSparks(board, x + L.cw / 2 + L.m, y + L.ch / 2 + L.m, 10);
+        if (--left === 0) setTimeout(done, 250);
+      };
+    });
+  }
+
+  // une Art tirée dans un pack : la carte en grand, puis le puzzle (cases noires), et la carte devenue pièce vient s'y poser
+  async function playArtDraw(card){
+    let d; try { d = await api('/art/puzzle'); } catch(e) { return; }
+    const i = d.pieces.findIndex(p => p.owned && p.card_id === card.id); if (i < 0) return;
+    const piece = d.pieces[i], isNew = !!card.is_new, slow = !apReduce();
+    const { ov, close } = apOverlay(), L = apLayout(d.total);
+    const title = document.createElement('div'); title.className = 'ap-title'; title.innerHTML = '🎨 <span class="g">Carte Art !</span>';
+    ov.appendChild(title); setTimeout(() => title.classList.add('ap-show'), 150);
+    const big = document.createElement('div'); big.className = 'ap-card'; big.style.backgroundImage = 'url("' + (piece.photo || '') + '")';
+    const cname = document.createElement('div'); cname.className = 'ap-card-name'; cname.textContent = 'L\'Art de ' + piece.name;
+    document.body.append(big, cname);
+    requestAnimationFrame(() => requestAnimationFrame(() => big.classList.add('in')));
+    setTimeout(() => { if (!ov.isConnected) return; big.classList.add('float'); cname.classList.add('ap-show'); apFlash(window.innerWidth / 2, window.innerHeight * .46); apSparks(document.body, window.innerWidth / 2, window.innerHeight * .46, 50, true, true); }, slow ? 1400 : 100);
+    setTimeout(() => {
+      if (!ov.isConnected) return;
+      big.classList.add('away'); cname.remove(); setTimeout(() => big.remove(), 600);
+      title.classList.remove('ap-show'); title.innerHTML = '🧩 <span class="g">Ton puzzle Art</span>'; requestAnimationFrame(() => title.classList.add('ap-show'));
+      const before = Object.assign({}, d, { owned: d.owned - (isNew ? 1 : 0) });
+      const { board, els } = apBoard(L, d.pieces, isNew ? i : -1);
+      const sub = document.createElement('div'); sub.className = 'ap-sub'; sub.innerHTML = 'La pièce de ' + escapeHtml(piece.name) + ' arrive… · ' + apCounter(before);
+      const btn = document.createElement('button'); btn.className = 'ap-btn'; btn.type = 'button'; btn.textContent = 'Continuer'; btn.onclick = close;
+      ov.append(board, sub, btn); sub.classList.add('ap-show');
+      if (slow) board.animate([{ opacity: 0, transform: 'scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 900, easing: 'ease-out' });
+      const target = els[i], x = +target.dataset.x, y = +target.dataset.y, W = L.cw + 2 * L.m, Hh = L.ch + 2 * L.m;
+      const pc = apPiece(i, L, piece, 'owned'); pc.classList.add('new'); board.appendChild(pc);
+      const land = () => {
+        pc.dataset.landed = '1'; target.remove(); pc.style.opacity = '1'; pc.style.transform = 'translate(' + x + 'px,' + y + 'px)'; pc.classList.add('glow');
+        const cx = x + W / 2, cy = y + Hh / 2, pr = pc.getBoundingClientRect();
+        apWave(board, cx, cy, L.cw * 4, 0); apWave(board, cx, cy, L.cw * 6, 180);
+        apFlash(pr.left + pr.width / 2, pr.top + pr.height / 2); apSparks(board, cx, cy, 45, true);
+        board.animate([{ transform: 'none' }, { transform: 'translate(-4px,3px)' }, { transform: 'translate(4px,-3px)' }, { transform: 'translate(-2px,1px)' }, { transform: 'none' }], { duration: 380 });
+        sub.innerHTML = (isNew ? 'Pièce de ' + escapeHtml(piece.name) + ' posée · ' : 'Tu avais déjà la pièce de ' + escapeHtml(piece.name) + ' · ') + apCounter(d);
+        sub.querySelector('.ap-count').classList.add('pop');
+        if (d.owned === d.total) setTimeout(() => { if (!ov.isConnected) return; board.classList.add('done', 'sweep'); apConfetti(140); sub.innerHTML = '🏆 Puzzle complet ! ' + apCounter(d); }, 900);
+        else { setTimeout(() => board.classList.add('sweep'), 500); apConfetti(40); }
+        setTimeout(() => btn.classList.add('ap-show'), 1200);
+      };
+      if (!slow) return land();
+      const br = board.getBoundingClientRect(), k = Math.min(3, Math.min(window.innerWidth * .62, 300) / (L.cw - 2 * L.B));
+      const sx = window.innerWidth / 2 - br.left - W / 2, sy = window.innerHeight * .46 - br.top - Hh / 2;
+      pc.style.opacity = '0'; apTrail(pc, ov);
+      pc.animate([
+        { transform: 'translate(' + sx + 'px,' + sy + 'px) scale(' + k + ') rotate(0)', opacity: 0, offset: 0 },
+        { transform: 'translate(' + sx + 'px,' + sy + 'px) scale(' + k * 1.04 + ') rotate(-4deg)', opacity: 1, offset: .18 },
+        { transform: 'translate(' + sx + 'px,' + (sy - 20) + 'px) scale(' + k * 1.08 + ') rotate(5deg)', opacity: 1, offset: .32 },
+        { transform: 'translate(' + (x + (sx - x) * .35) + 'px,' + (Math.min(y, sy) - 60) + 'px) scale(' + (1 + (k - 1) * .45) + ') rotate(-200deg)', opacity: 1, offset: .66 },
+        { transform: 'translate(' + x + 'px,' + (y - 22) + 'px) scale(1.18) rotate(-360deg)', opacity: 1, offset: .88 },
+        { transform: 'translate(' + x + 'px,' + y + 'px) scale(1) rotate(-360deg)', opacity: 1 },
+      ], { duration: 3000, delay: 200, easing: 'cubic-bezier(.45,.05,.3,1)', fill: 'forwards' }).onfinish = land;
+    }, slow ? 4200 : 300);
+  }
+
   // ---------- Numéro de version : « Site » (cette page) et « Serveur » doivent afficher le MÊME numéro ----------
-  const SITE_VERSION = '2026.12.09.1';
+  const SITE_VERSION = '2026.12.09.2';
   (async function showVersions(){
     const el = document.getElementById('siteVersionText'); if (!el) return;
     let srv = null; try { srv = (await (await fetch(API_BASE + '/version')).json()).version; } catch(e) { srv = null; }
@@ -4239,6 +4529,12 @@
       tg.type = 'button'; tg.className = 'tier-toggle'; tg.setAttribute('aria-label', 'Replier ou déplier ' + gLabel);      // (la flèche est dessinée en CSS : elle ne fait pas partie du texte du titre)
       const applyCollapsed = c => { group.classList.toggle('collapsed', c); tg.setAttribute('aria-expanded', String(!c)); tg.title = (c ? 'Déplier « ' : 'Replier « ') + gLabel + ' »'; };
       h3.insertBefore(tg, h3.firstChild); applyCollapsed(isFolded(collapsedSet, tier, cardsOfTier.length, view));
+      if (tier === 'art' && meInfo && meInfo.features && meInfo.features.art) {          // le puzzle Art (le mien, ou celui du joueur dont on regarde la collection)
+        const pz = document.createElement('button'); pz.type = 'button'; pz.className = 'btn-small ap-open-btn'; pz.textContent = '🧩 Puzzle';
+        const who = allOfTier[0] && allOfTier[0]._viewing;
+        pz.addEventListener('click', e => { e.stopPropagation(); openArtPuzzle(who || null); });
+        h3.appendChild(pz);
+      }
       tg.addEventListener('click', () => { const c = !group.classList.contains('collapsed'); applyCollapsed(c); const st = getCollapsed(); rememberFold(st, tier, c); setCollapsed(st); });
       const grid = document.createElement('div'); grid.className = 'collection-grid';
       cardsOfTier.forEach(card => {
@@ -4766,6 +5062,8 @@
     updateRevealHint();
     refreshMe();
     loadCollection();
+    const art = r.cards.find(c => c.tier === 'art');                 // une carte Art : elle vient se poser dans le puzzle
+    if (art) setTimeout(() => playArtDraw(art), 400);
   }
   const bigHost = document.getElementById('bigCardHost');
   bigHost.addEventListener('click', e => { if (e.target.closest('.card-slot.big')) advanceReveal(); });

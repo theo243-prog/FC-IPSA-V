@@ -2416,6 +2416,15 @@ async def _startup():
         db.rollback(); print("Photos renommées : erreur ignorée au démarrage :", exc)
     finally:
         db.close()
+    db = SessionLocal()
+    try:
+        n = art_cards.webp_once(db)                       # images des cartes Art en .webp (09/12/2026), une seule fois
+        if n:
+            print("Cartes Art : %d images passées en .webp" % n)
+    except Exception as exc:
+        db.rollback(); print("Cartes Art .webp : erreur ignorée au démarrage :", exc)
+    finally:
+        db.close()
     tactic_trends.run_backfill(SessionLocal)              # tendances des tactiques : reprise des anciens matchs (une seule fois)
     loup.run_backfill(SessionLocal)                       # la meute : matchs déjà joués avec un Loup (une seule fois)
     comeback.run_backfill(SessionLocal)                   # bonus de retour : dernier jour de visite repris des connexions (une seule fois)
