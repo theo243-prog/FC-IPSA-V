@@ -15,7 +15,7 @@ La pièce cachée (branche `mini-jeux-credits`, 06/12/2026 ; vraiment cachée de
 - Le PREMIER qui la touche la gagne. Elle vaut de MOINS en moins à chaque indice (VALUES, depuis le 07/12/2026, demandé par Théo) :
   300 crédits avant le 1er indice, 200 après le 1er, 100 après le 2e, 50 après le dernier (avant : 10 à 8 h, +6 par heure, 100 au plus).
 - Le site ne reçoit RIEN sur l'endroit : quand on ouvre une fiche, une carte en grand, un profil, une aide ou une fenêtre, il demande
-  au serveur (POST /coin/check) si la pièce est là, dans une limite d'endroits fouillés (voir CHECKS_BASE, rechargée à chaque indice).
+  au serveur (POST /coin/check) si la pièce est là, au plus CHECKS_PER_MINUTE endroits par minute (plus de limite du jour depuis le 10/12/2026).
   Le serveur vérifie l'endroit au moment de la prise.
 - Trouvée : crédits (« Pièce cachée » dans l'historique), message du chat avec l'endroit, l'heure et le gain. Un compte de test peut la
   toucher pour essayer : il ne gagne rien et la pièce reste en place.
@@ -52,12 +52,10 @@ WINDOWS = {"changelog": "les Nouveautés (📜)", "credits": "l'historique de te
 TIER_LABELS = {"commune": "commune", "rare": "rare", "epique": "épique", "legendaire": "légendaire", "speciale": "spéciale"}
 RNG = random.SystemRandom()                    # (remplaçable dans les tests)
 # Anti-triche (branche piece-anti-triche, 07/12/2026) : le navigateur ne sait RIEN de la cachette. À chaque ouverture d'un endroit,
-# il demande au serveur (POST /coin/check) ; un endroit fouillé compte une fois par jour, dans une limite par compte, par adresse et par minute.
+# il demande au serveur (POST /coin/check) ; un endroit fouillé est noté une fois par jour, au plus CHECKS_PER_MINUTE par minute et par compte.
 # Avant, /me envoyait l'empreinte sha256 « sel:cachette » : avec quelques centaines d'endroits possibles, un script la retrouvait en une seconde.
-# La limite du jour se RECHARGE à chaque indice (décidé avec Théo : un joueur qui ouvre toutes ses cartes à la suite ne doit pas être bloqué ;
-# avant midi, quand la pièce vaut le plus, un script ne peut pas tout essayer ; après les indices, il reste peu d'endroits possibles).
-CHECKS_BASE, CHECKS_PER_HINT = 150, 100        # par compte : 150 avant le 1er indice, puis +100 à chaque indice (250, 350, 450)
-CHECKS_IP_BASE, CHECKS_IP_PER_HINT = 250, 150  # par adresse, tous comptes confondus (plusieurs comptes sur le même appareil)
+# Plus de limite du jour (branche piece-sans-limite, 10/12/2026, demandé par Théo : avec 150 fouilles avant midi puis +100 par indice,
+# il était bloqué après avoir ouvert ses cartes à la main). Avant : 150 par compte puis +100 par indice, 250 par adresse puis +150.
 CHECKS_PER_MINUTE = 30                         # par compte (une fiche toutes les 2 secondes)
 MIN_ACCOUNT_HOURS = 24                         # un compte plus jeune ne peut pas trouver la pièce (comptes créés pour fouiller)
 
@@ -242,12 +240,6 @@ def _client_ip(request: Request) -> str:
         return "?"
 
 
-def check_limits(t: datetime) -> tuple:
-    """(limite par compte, limite par adresse) à cette heure : elles grandissent à chaque indice donné."""
-    n = sum(1 for h in HINT_HOURS if t.hour >= h)
-    return CHECKS_BASE + n * CHECKS_PER_HINT, CHECKS_IP_BASE + n * CHECKS_IP_PER_HINT
-
-
 def _old_enough(user: User) -> bool:
     return user.created_at is None or datetime.utcnow() - user.created_at >= timedelta(hours=MIN_ACCOUNT_HOURS)
 
@@ -272,15 +264,10 @@ def check(payload: ClaimRequest, request: Request, user: User = Depends(get_curr
     t = now_paris()
     seen = db.query(CoinCheck).filter_by(day=row.day, user_id=user.id, spot=payload.spot).first()
     if seen is None:
-        per_user, per_ip = check_limits(t); nxt = [h for h in HINT_HOURS if h > t.hour]
         mine = db.query(func.count(CoinCheck.id)).filter_by(day=row.day, user_id=user.id)
-        if mine.scalar() >= per_user:
-            raise HTTPException(status_code=429, detail="Tu as déjà fouillé %d endroits aujourd'hui : la pièce ne se montrera plus à toi %s." % (per_user, ("avant le prochain indice (%d h)" % nxt[0]) if nxt else "avant demain"))
-        if mine.filter(CoinCheck.at >= t - timedelta(minutes=1)).scalar() >= CHECKS_PER_MINUTE:
+        if mine.filter(CoinCheck.at >= t - timedelta(minutes=1)).scalar() >= CHECKS_PER_MINUTE:     # contre un script (plus de limite du jour)
             raise HTTPException(status_code=429, detail="Doucement ! Trop d'endroits fouillés en une minute.")
         ip = _client_ip(request)
-        if ip != "?" and db.query(func.count(CoinCheck.id)).filter_by(day=row.day, ip=ip).scalar() >= per_ip:
-            raise HTTPException(status_code=429, detail="Trop d'endroits fouillés depuis cet appareil aujourd'hui.")
         _purge(db, row.day)
         db.add(CoinCheck(day=row.day, user_id=user.id, ip=ip, spot=payload.spot, at=t)); db.commit()
     if payload.spot != row.spot:
