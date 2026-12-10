@@ -3032,9 +3032,10 @@
     try {
       const all = (await api('/collection')).filter(c => c.quantity > 0);
       const order = ['art', 'saison', 'legendaire', 'secrete', 'speciale', 'epique', ...ED_SLOTS.slice().reverse(), 'halloween', 'noel', 'gold', 'rare', 'communaute', 'commune'];
-      const sorted = azCards(all); all.length = 0; all.push(...sorted);          // vitrine : ordre alphabétique (avant : par rareté)
+      const sorted = azCards(all); all.length = 0; all.push(...sorted.filter(c => bonusKind(c)), ...sorted.filter(c => !bonusKind(c)));          // vitrine : ordre alphabétique (avant : par rareté) ; Prisme et Couronne noire en tête (10/12/2026)
       const cur = p.showcase_auto ? [] : p.showcase.map(c => c.id);
-      const opts = '<option value="">— aucune —</option>' + all.map(c => '<option value="' + c.id + '">' + escapeHtml(cardDisplayName(c)) + ' · ' + escapeHtml(tierLabel(c.tier)) + '</option>').join('');
+      const optLabel = c => bonusKind(c) ? (bonusKind(c) === 'prisme' ? '🌈 Prisme — ' : '👑 Couronne noire — ') + bonusSubject(c) : cardDisplayName(c) + ' · ' + tierLabel(c.tier);      // (avant : « Alexi · Saison », introuvable)
+      const opts = '<option value="">— aucune —</option>' + all.map(c => '<option value="' + c.id + '">' + escapeHtml(optLabel(c)) + '</option>').join('');
       box.innerHTML = '<div class="showcase-edit"><select class="sc-sel">' + opts + '</select><select class="sc-sel">' + opts + '</select><select class="sc-sel">' + opts + '</select>' +
         '<div class="share-actions"><button class="btn-primary" type="button" id="scSave">Enregistrer ma vitrine</button><button class="btn-secondary" type="button" id="scAuto">Vitrine automatique</button></div></div>';
       box.querySelectorAll('.sc-sel').forEach((s, i) => { s.value = cur[i] || ''; });
@@ -3338,7 +3339,7 @@
   }
 
   // ---------- Numéro de version : « Site » (cette page) et « Serveur » doivent afficher le MÊME numéro ----------
-  const SITE_VERSION = '2026.12.09.3';
+  const SITE_VERSION = '2026.12.10.1';
   (async function showVersions(){
     const el = document.getElementById('siteVersionText'); if (!el) return;
     let srv = null; try { srv = (await (await fetch(API_BASE + '/version')).json()).version; } catch(e) { srv = null; }
