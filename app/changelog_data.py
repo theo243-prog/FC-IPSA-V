@@ -8,6 +8,8 @@ Ces textes sont publics : rien d'interne ni de réservé à l'administration.
 """
 
 ENTRIES = [
+    {"id": "2026-12-epique-passes", "date": "2026-12-10", "category": "cartes", "title": "🎯 Les passes décisives comptent !",
+     "text": "Un joueur qui fait une passe décisive dans un vrai match reçoit sa carte épique s'il ne l'a pas encore, et chaque passe ajoute +1 à sa note (un but : +2). Les passes des matchs déjà joués sont comptées."},
     {"id": "2026-12-bonus-retour", "date": "2026-12-09", "category": "économie", "title": "👋 Bonus de retour",
      "text": "Pas venu depuis 7 jours ou plus ? À ton retour, un pack ultra t'attend (une fois par mois au plus)."},
     {"id": "2026-12-pack-notifications", "date": "2026-12-09", "category": "économie", "title": "🔔 Un pack rare pour activer les notifications",
