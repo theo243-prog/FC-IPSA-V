@@ -3339,7 +3339,7 @@
   }
 
   // ---------- Numéro de version : « Site » (cette page) et « Serveur » doivent afficher le MÊME numéro ----------
-  const SITE_VERSION = '2026.12.10.1';
+  const SITE_VERSION = '2026.12.10.2';
   (async function showVersions(){
     const el = document.getElementById('siteVersionText'); if (!el) return;
     let srv = null; try { srv = (await (await fetch(API_BASE + '/version')).json()).version; } catch(e) { srv = null; }
@@ -5628,6 +5628,7 @@
   // d'une aide ou d'une fenêtre. Le site ne sait rien de la cachette : à chaque ouverture, il demande au serveur si elle est là (/coin/check).
   const coinChecked = new Map();                       // « jour|endroit » → réponse du serveur (un endroit n'est demandé qu'une fois)
   let coinStopDay = null;                              // « jour|indices » où la limite a été atteinte : on ne demande plus jusqu'au prochain indice
+  const COIN_ZONE = 480;                              // hauteur (px) du haut d'un endroit où la pièce peut se poser
   async function coinTry(key, host){
     try {
       const c = meInfo && meInfo.coin;
@@ -5642,7 +5643,8 @@
       if (!r.here || !host.isConnected || host.querySelector('.hidden-coin')) return;
       if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
       const b = document.createElement('button'); b.type = 'button'; b.className = 'hidden-coin'; b.setAttribute('aria-label', 'Pièce');
-      b.style.left = r.left + '%'; b.style.top = r.top + '%';
+      const zone = Math.min(host.scrollHeight || host.offsetHeight || 0, COIN_ZONE) || COIN_ZONE;      // dans le HAUT de l'endroit, en pixels fixes (10/12/2026 : à 80 % d'une fiche de 1 500 px, elle tombait dans le bloc de vente et bougeait quand les blocs suivants se chargeaient)
+      b.style.left = r.left + '%'; b.style.top = Math.round(r.top / 100 * zone) + 'px';
       ['click', 'pointerdown', 'mousedown'].forEach(t => b.addEventListener(t, ev => { ev.stopPropagation(); if (t === 'click') { ev.preventDefault(); claimCoin(key, b); } }, true));
       host.appendChild(b);
     } catch(e) { /* jamais bloquant */ }
