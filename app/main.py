@@ -282,6 +282,7 @@ def me(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
             "tickets": _safe_tickets(db, user),                    # tickets à gratter pas encore grattés
             "art_survey": _safe_art_survey(db, user),              # questionnaire des cartes Art : ouvert ? déjà répondu ?
             "comeback": comeback.safe_state(db, user),             # bonus de retour à montrer ; pack des notifications déjà pris ?
+            "art_launch": art_cards.safe_launch_state(db, user),  # animation de lancement des cartes Art (puzzle complet) pas encore vue
             "draft_access": draft.has_access(db, user),           # mode draft (ouvert aux comptes choisis dans l'administration)
             "draft_week": draft_week.status(db),                  # semaine draft du mois (annonce, ouverte, terminée) : bandeau de l'onglet 1v1
             "features": features.flags_for(db, user),             # fonctions en essai : {nom: accès} (draft, pantheon…)
@@ -317,6 +318,7 @@ def me(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
             "tickets": _safe_tickets(db, user),                    # tickets à gratter pas encore grattés
             "art_survey": _safe_art_survey(db, user),              # questionnaire des cartes Art : ouvert ? déjà répondu ?
             "comeback": comeback.safe_state(db, user),             # bonus de retour à montrer ; pack des notifications déjà pris ?
+            "art_launch": art_cards.safe_launch_state(db, user),  # animation de lancement des cartes Art (puzzle complet) pas encore vue
             "draft_access": draft.has_access(db, user),           # mode draft (ouvert aux comptes choisis dans l'administration)
             "draft_week": draft_week.status(db),                  # semaine draft du mois (annonce, ouverte, terminée) : bandeau de l'onglet 1v1
             "features": features.flags_for(db, user),             # fonctions en essai : {nom: accès} (draft, pantheon…)

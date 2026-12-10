@@ -232,6 +232,69 @@ def puzzle(pseudo: Optional[str] = None, db: Session = Depends(get_db), user=Dep
     return {"pseudo": target.pseudo, "mine": target.id == user.id, "owned": len(have), "total": len(order), "pieces": pieces}
 
 
+# ------------------------------------------------------------------ lancement (branche `art-lancement`, 10/12/2026, demandé par Théo)
+# À la première visite après l'ouverture (accès « art »), le site joue une fois le puzzle COMPLET (toutes les illustrations, pour donner
+# envie), visible une dizaine de secondes, puis les pièces que le joueur n'a pas s'effacent en cases noires. Seulement les images :
+# jamais de nom (le joueur les découvre en les tirant). Vu une fois par compte (user_counters « art_launch_seen »).
+LAUNCH_KEY = "art_launch_seen"
+
+
+def launch_state(db: Session, user) -> Optional[dict]:
+    """{show: True} si l'animation de lancement reste à montrer à ce compte (None sinon)."""
+    from . import profiles
+    if user is None or not allowed(db, user) or profiles._counter(db, user.id, LAUNCH_KEY) > 0 or not pool(db):
+        return None
+    return {"show": True}
+
+
+def safe_launch_state(db: Session, user) -> Optional[dict]:
+    try:
+        return launch_state(db, user)
+    except Exception:
+        db.rollback()
+        return None
+
+
+@router.get("/art/launch")
+def launch(db: Session = Depends(get_db), user=Depends(optional_user)):
+    """Le puzzle complet du lancement : l'image de chaque pièce (sans nom) et celles que le joueur a déjà."""
+    if user is None:
+        raise HTTPException(status_code=401, detail="Connecte-toi pour voir le puzzle")
+    features.require(db, user, FEATURE)
+    order = puzzle_order(db)
+    db.commit()
+    ids = [c.id for c in order]
+    have = {cid for (cid,) in db.query(OwnedCard.card_id).filter(OwnedCard.user_id == user.id, OwnedCard.quantity > 0, OwnedCard.card_id.in_(ids)).all()} if ids else set()
+    pieces = [{"photo": game_logic.tier_photos(c.player).get("art"), "owned": c.id in have} for c in order]
+    return {"total": len(order), "owned": len(have), "one_in": one_in(db), "pity_packs": PITY_PACKS, "pieces": pieces}
+
+
+@router.post("/art/launch/seen")
+def launch_seen(db: Session = Depends(get_db), user=Depends(optional_user)):
+    from . import profiles
+    if user is None:
+        raise HTTPException(status_code=401, detail="Connecte-toi")
+    profiles.bump(db, user, LAUNCH_KEY, 1, maximum=True)        # (deux appareils en même temps : reste à 1)
+    db.commit()
+    return {"status": "ok"}
+
+
+class LaunchReset(BaseModel):
+    pseudo: str
+
+
+@router.post("/admin/art-launch-reset", dependencies=[Depends(require_admin)])
+def admin_launch_reset(payload: LaunchReset, db: Session = Depends(get_db)):
+    """Rejoue l'animation de lancement pour un compte (à sa prochaine visite)."""
+    from .profiles import UserCounter
+    u = db.query(User).filter(User.pseudo == payload.pseudo).first()
+    if u is None:
+        raise HTTPException(status_code=404, detail="Joueur introuvable")
+    db.query(UserCounter).filter_by(user_id=u.id, key=LAUNCH_KEY).delete(synchronize_session=False)
+    db.commit()
+    return {"status": "ok", "pseudo": u.pseudo}
+
+
 def webp_once(db: Session) -> int:
     """Une seule fois par base : les images Art déjà converties passent en .webp. Renvoie le nombre d'images changées."""
     from .models import JobRun
