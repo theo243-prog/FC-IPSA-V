@@ -1811,21 +1811,27 @@ def admin_record_match(payload: schemas.AdminRecordMatchRequest, db: Session = D
 
     epics_created = []
     scorers_notes = {}
+    involved = []                                                    # buteurs et passeurs, dans l'ordre
     for entry in payload.buteurs:
         p = find_player(entry.player_name)
         p.buts += entry.count
         db.add(MatchGoal(match_id=match.id, player_id=p.id, count=entry.count))
-        # un buteur débloque sa carte épique (créée une seule fois, ensuite tirable dans les packs)
-        has_epic = db.query(Card).filter_by(player_id=p.id, tier=Tier.epique).first()
-        if not has_epic and not p.unique_card:                       # (carte unique : pas d'épique créée)
-            db.add(Card(player_id=p.id, tier=Tier.epique, vitesse=0, tir=0))
-            epics_created.append(p.name)
-        scorers_notes[p.name] = game_logic.EPIC_BASE_NOTE + game_logic.EPIC_NOTE_PER_EXTRA_GOAL * max(0, p.buts - 1)
+        if p not in involved:
+            involved.append(p)
 
     for entry in payload.passeurs:
         p = find_player(entry.player_name)
         p.passes_decisives += entry.count
         db.add(MatchAssist(match_id=match.id, player_id=p.id, count=entry.count))
+        if p not in involved:
+            involved.append(p)
+
+    # un buteur OU un passeur débloque sa carte épique (créée une seule fois, ensuite tirable dans les packs) :
+    # un but +2, une passe décisive +1 sur sa note (branche epique-passes)
+    for p in involved:
+        if game_logic.ensure_epic_card(db, p):
+            epics_created.append(p.name)
+        scorers_notes[p.name] = game_logic.epic_note(p.buts, p.passes_decisives)
 
     for name in payload.cartons_jaunes:
         find_player(name).cartons_jaunes += 1
@@ -1855,7 +1861,7 @@ def admin_record_match(payload: schemas.AdminRecordMatchRequest, db: Session = D
               [{"action": e.action, "player": e.player_name} for e in payload.moments] if moment_cards else [],
               stade_created, stade_player.name if stade_player else None)
     return {"status": "ok", "match_id": match.id, "epic_cards_created": epics_created,
-            "epic_notes": scorers_notes,  # note actuelle de la carte épique de chaque buteur
+            "epic_notes": scorers_notes,  # note actuelle de la carte épique de chaque buteur et passeur
             "upcoming_removed": removed_upcoming,
             "stade": stade_player.name if stade_player else None, "stade_card_created": stade_created,
             "gold_cards_created": moment_cards,
@@ -1878,8 +1884,8 @@ def _find_by_day_and_opponent(rows, date_str, opponent):
 @app.post("/admin/delete-match", dependencies=[Depends(require_admin)])
 def admin_delete_match(payload: schemas.AdminDeleteMatchRequest, db: Session = Depends(get_db)):
     """Annule un match réel enregistré : retire le match et remet les stats des joueurs comme avant
-    (buts, passes, homme du match, matchs joués, cartons). La carte épique d'un buteur de ce match
-    est supprimée si le joueur n'a plus aucun but."""
+    (buts, passes, homme du match, matchs joués, cartons). La carte épique d'un buteur ou passeur de ce match
+    est supprimée si le joueur n'a plus aucun but ni aucune passe décisive."""
     if payload.match_id:
         match = db.get(Match, payload.match_id)
         found = [match] if match else []
@@ -1921,15 +1927,17 @@ def admin_delete_match(payload: schemas.AdminDeleteMatchRequest, db: Session = D
                     setattr(player, attr, max(0, getattr(player, attr) - 1))
                     reverted[key].append(name)
 
-    # Règle du jeu : seul un joueur qui a marqué cette saison possède une carte épique. Les buteurs de ce
-    # match qui retombent à zéro but perdent donc la leur (quel que soit le match qui l'avait créée).
+    # Règle du jeu : seul un joueur qui a marqué ou fait une passe décisive cette saison possède une carte épique.
+    # Les buteurs et passeurs de ce match qui retombent à zéro but et zéro passe perdent donc la leur
+    # (quel que soit le match qui l'avait créée).
     candidates = [goal.player.name for goal in match.goals]
+    candidates += [a.player.name for a in match.assists if a.player.name not in candidates]
     candidates += [n for n in json.loads(match.epics_json or "[]") if n not in candidates]
     epic_deleted = []
     for name in candidates:
         player = db.query(Player).filter_by(name=name).first()
         epic = db.query(Card).filter_by(player_id=player.id, tier=Tier.epique).first() if player else None
-        if epic and player.buts == 0:
+        if epic and not player.unique_card and not game_logic.has_epic_right(player):      # (carte unique épique : jamais retirée)
             purge_card_rows(db, [epic.id])
             db.flush()
             db.delete(epic)
@@ -2407,6 +2415,15 @@ async def _startup():
         game_logic.lower_legendary_notes(db)              # légendaires de 95 à 90 : -5 sur leur propre note, une seule fois
     except Exception:
         db.rollback()
+    finally:
+        db.close()
+    db = SessionLocal()
+    try:
+        n = game_logic.backfill_epic_assists(db)          # passes décisives (10/12/2026) : épique des passeurs des matchs déjà joués, une seule fois
+        if n:
+            print("Épiques créées pour les passeurs :", n)
+    except Exception as exc:
+        db.rollback(); print("Épiques des passeurs : erreur ignorée au démarrage :", exc)
     finally:
         db.close()
     db = SessionLocal()

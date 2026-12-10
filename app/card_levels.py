@@ -149,7 +149,7 @@ def ineligible_reason(card: Card):
     if group_of(card) is None:
         t = card.tier.value
         why = {"gold": "les cartes gold sont des souvenirs de match", "secrete": "une carte secrète a déjà sa note fixe",
-               "epique": "la note d'une épique monte avec les buts du joueur", "legendaire": "la note d'une légendaire monte avec les votes de l'homme du match",
+               "epique": "la note d'une épique monte avec les buts et les passes décisives du joueur", "legendaire": "la note d'une légendaire monte avec les votes de l'homme du match",
                "speciale": "la note d'une spéciale monte avec les stars du 1v1", "saison": "un trophée de saison est un souvenir",
                "art": "une carte Art est une œuvre de collection, elle ne joue pas"}
         return "Cette carte ne peut pas évoluer : %s. Seules les communes, les rares et les éditions limitées évoluent." % why.get(t, "sa rareté n'évolue pas")

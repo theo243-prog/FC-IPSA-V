@@ -3482,7 +3482,7 @@
   }
 
   // ---------- Numéro de version : « Site » (cette page) et « Serveur » doivent afficher le MÊME numéro ----------
-  const SITE_VERSION = '2026.12.10.4';
+  const SITE_VERSION = '2026.12.10.5';
   (async function showVersions(){
     const el = document.getElementById('siteVersionText'); if (!el) return;
     let srv = null; try { srv = (await (await fetch(API_BASE + '/version')).json()).version; } catch(e) { srv = null; }
@@ -4885,7 +4885,7 @@
         '<li><span class="help-tier" style="background:' + TIER_COLORS.gold + '"></span><b>Gold</b> : un moment mémorable d\'un vrai match (petit pont, sauvetage…) ou l\'<b>écusson</b> 🛡️ d\'un club que nous affrontons. Il y en a beaucoup (une dizaine par match) : environ 8 % des cartes d\'un pack classique, 10 % d\'un pack match.</li>' +
         '<li><span class="help-tier" style="background:' + TIER_COLORS.secrete + '"></span><b>Secrète</b> : une par joueur, fan et mascotte. Elle ne sort jamais d\'un pack (voir plus bas).</li>' +
         '<li><span class="help-tier" style="background:' + TIER_COLORS.speciale + '"></span><b>Spéciale</b> : décernée chaque vendredi à 17h aux stars du 1v1 de la semaine. Elle ne sort que des packs match.</li>' +
-        '<li><span class="help-tier" style="background:' + TIER_COLORS.epique + '"></span><b>Épique</b> : le joueur qui marque dans un vrai match. Sa note vaut 85 au premier but, puis +2 par but.</li>' +
+        '<li><span class="help-tier" style="background:' + TIER_COLORS.epique + '"></span><b>Épique</b> : le joueur qui marque ou fait une passe décisive dans un vrai match. Sa note vaut 85 à sa première action, puis +2 par but et +1 par passe décisive.</li>' +
         '<li><span class="help-tier" style="background:' + TIER_COLORS.legendaire + '"></span><b>Légendaire</b> : la plus rare, holographique et animée. Note 90, qui monte avec le vote de l\'homme du match : +5 pour l\'élu, +2 pour le 2e, +1 pour le 3e (voir l\'aide de l\'onglet Actualité).</li></ul>' +
         '<h3>Les doublons</h3><ul><li><b>Les revendre</b> avec « Vendre doublon » (une fenêtre te demande de confirmer : la vente est <b>définitive</b>, sans retour) : commune ' + sv.commune + ' crédit, rare ' + sv.rare + ', gold ' + sv.gold + ', spéciale ' + sv.speciale + ', épique ' + sv.epique + ', légendaire ' + sv.legendaire + '.</li>' +
         '<li><b>Débloquer une carte secrète</b> : la carte secrète d\'un joueur affiche une jauge. Chaque doublon <b>commune</b> de ce joueur vaut <b>1 point</b>, chaque doublon <b>rare</b> vaut <b>' + r.secret_fusion.rare_value + ' points</b>. À <b>' + r.secret_fusion.cost + ' points</b>, le bouton « Débloquer » apparaît : les doublons nécessaires sont consommés (tu gardes toujours ton premier exemplaire de chaque carte).</li></ul>' +
@@ -4942,7 +4942,7 @@
         '<li><b>Résultats</b> : le score, le stade, les buteurs, les passeurs et les moments mémorables de chaque match.</li>' +
         '<li><b>🏅 Homme du match</b> : après chaque match officiel, vous avez <b>24 h</b> pour voter parmi les joueurs présents. Classe 3 joueurs différents : 1er = 5 points, 2e = 3, 3e = 1. Tu peux modifier ton vote jusqu\'à la fin. Personne ne voit le classement avant la fin du chrono ; ensuite, le podium est révélé. Il faut au moins 3 votants, sinon pas de résultat. Un point rouge sur l\'onglet te rappelle de voter.</li></ul>' +
         '<h3>Ce que chaque match fait gagner au jeu</h3><ul>' +
-        '<li>Un joueur qui marque reçoit sa carte <b>épique</b> (note 85 au premier but, puis +2 par but supplémentaire).</li>' +
+        '<li>Un joueur qui marque ou fait une passe décisive reçoit sa carte <b>épique</b> (note 85 à sa première action, puis +2 par but et +1 par passe décisive).</li>' +
         '<li>Un moment mémorable crée une carte <b>gold</b>.</li>' +
         '<li>Un nouveau stade crée sa carte commune.</li>' +
         '<li><b>Homme du match</b> : le podium du vote fait monter les cartes <b>légendaires</b> : <b>+5</b> pour l\'élu (le 1er), <b>+2</b> pour le 2e, <b>+1</b> pour le 3e, sans plafond (elle peut dépasser 99). Un joueur du podium qui n\'a pas encore sa légendaire la reçoit (créée à 90). La nouvelle note vaut pour tous ceux qui ont la carte.</li></ul>';

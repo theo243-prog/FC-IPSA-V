@@ -559,16 +559,32 @@ EQUIPMENT_CATALOG = [
     ("Pack de bière", "epique"),
 ]
 
-# Carte épique (buteurs) : 85 au premier but de la saison, puis +2 par but supplémentaire (un but = +2 sur la carte).
+# Carte épique (buteurs et passeurs) : la 1re action de la saison (but ou passe décisive) crée la carte à 85,
+# puis chaque action en plus ajoute : un but +2, une passe décisive +1 (branche epique-passes, 10/12/2026, demandé par Théo ;
+# avant, seulement les buts). Calcul sans ordre : si le joueur a marqué, c'est le 1er but qui « crée » la carte.
 EPIC_BASE_NOTE = 85
 EPIC_NOTE_PER_EXTRA_GOAL = 2
+EPIC_NOTE_PER_ASSIST = 1
+
+
+def has_epic_right(player: Player) -> bool:
+    """Un joueur a droit à sa carte épique dès son premier but OU sa première passe décisive de la saison."""
+    return (player.buts or 0) > 0 or (player.passes_decisives or 0) > 0
+
+
+def epic_note(buts: int, passes: int) -> int:
+    """Note de l'épique : 85, +2 par but en plus du 1er, +1 par passe (sans but : +1 par passe en plus de la 1re)."""
+    buts, passes = max(0, buts or 0), max(0, passes or 0)
+    if buts > 0:
+        return EPIC_BASE_NOTE + EPIC_NOTE_PER_EXTRA_GOAL * (buts - 1) + EPIC_NOTE_PER_ASSIST * passes
+    return EPIC_BASE_NOTE + EPIC_NOTE_PER_ASSIST * max(0, passes - 1)
 
 
 def card_note(player: Player, tier: str, card=None) -> int:
-    """La note d'une carte : fixe selon la rareté ; l'épique grimpe avec les buts du joueur ;
+    """La note d'une carte : fixe selon la rareté ; l'épique grimpe avec les buts et les passes décisives du joueur ;
     la spéciale vaut 80 au départ puis +1 à chaque nouvelle récompense (valeur stockée sur la carte)."""
     if tier == "epique":
-        return EPIC_BASE_NOTE + EPIC_NOTE_PER_EXTRA_GOAL * max(0, (player.buts or 0) - 1)
+        return epic_note(player.buts, player.passes_decisives)
     if tier == "speciale":
         return (card.note if card is not None and card.note else SPECIAL_BASE_NOTE)
     if tier == "legendaire" and card is not None and card.note:      # légendaire : sa propre note (homme du match : +2, sans plafond)
@@ -588,6 +604,37 @@ def lower_legendary_notes(db) -> int:
         card.note = max(CARD_NOTE["legendaire"], card.note - LEGENDARY_NOTE_DROP); n += 1
     db.commit()
     return n
+
+
+def ensure_epic_card(db, player: Player) -> bool:
+    """Crée la carte épique d'un buteur ou d'un passeur s'il n'en a pas (une seule fois, ensuite tirable dans les packs).
+    Carte unique (une seule rareté) : jamais d'épique créée. Renvoie True si elle vient d'être créée."""
+    if player.unique_card or not has_epic_right(player):
+        return False
+    if db.query(Card).filter_by(player_id=player.id, tier=Tier.epique).first():
+        return False
+    db.add(Card(player_id=player.id, tier=Tier.epique, vitesse=0, tir=0))
+    db.flush()
+    return True
+
+
+EPIC_ASSISTS_LOCK = "epiques_passes"      # verrou job_runs : rattrapage des passeurs des matchs déjà joués
+
+
+def backfill_epic_assists(db) -> list:
+    """Une seule fois (verrou job_runs « epiques_passes », 10/12/2026) : les vrais joueurs qui ont fait une passe décisive
+    dans un match déjà enregistré, sans carte épique, reçoivent la leur (leur note compte déjà leurs passes : elle
+    se calcule à partir des stats). Renvoie les noms des épiques créées."""
+    from .models import JobRun
+    if db.get(JobRun, EPIC_ASSISTS_LOCK) is not None:
+        return []
+    db.add(JobRun(name=EPIC_ASSISTS_LOCK, last_run_at=datetime.utcnow())); db.flush()
+    created = []
+    for p in db.query(Player).filter(Player.passes_decisives > 0).order_by(Player.name).all():
+        if card_kind(p) == "joueur" and ensure_epic_card(db, p):
+            created.append(p.name)
+    db.commit()
+    return created
 
 
 def get_display_note(player: Player, tier: str = "commune", card=None):
