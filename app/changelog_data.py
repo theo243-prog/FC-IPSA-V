@@ -8,6 +8,8 @@ Ces textes sont publics : rien d'interne ni de réservé à l'administration.
 """
 
 ENTRIES = [
+    {"id": "2026-12-cartons-suspensions", "date": "2026-12-11", "category": "règles", "title": "🟨🟥 Les cartons comptent !",
+     "text": "Quand un joueur du club prend un carton dans un vrai match, toutes ses cartes sont suspendues en match 1v1 : 1 jour pour un jaune, 3 jours pour un rouge, à partir de l'enregistrement du match sur le site. Elles restent utilisables au tournoi et au défi du club. Un défi déjà publié avec une carte suspendue est annulé et ta mise remboursée."},
     {"id": "2026-12-epique-passes", "date": "2026-12-10", "category": "cartes", "title": "🎯 Les passes décisives comptent !",
      "text": "Un joueur qui fait une passe décisive dans un vrai match reçoit sa carte épique s'il ne l'a pas encore, et chaque passe ajoute +1 à sa note (un but : +2). Les passes des matchs déjà joués sont comptées."},
     {"id": "2026-12-bonus-retour", "date": "2026-12-09", "category": "économie", "title": "👋 Bonus de retour",
