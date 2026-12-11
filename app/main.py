@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 from .database import Base, engine, get_db, SessionLocal
 from . import game_logic, duel_engine, schemas, schemas_social, weekly, push, schema_upgrades, missions, profiles, challenges, offers, seasons, version, admin_page, welcome, sessions, collection_tools, admin_tools, avatars, cosmetics, chat, swaps, prono, tournament, battlepass, backup, events, auctions, referral, minigame, club, first_steps, shop_cosmetics, motm, card_levels, fatigue, inbox, changelog, ownership, numbered, club_auctions, tactic_trends, player_packs, shop_sounds, draft, duel_stats, features, pantheon, communaute, secret_achievements, dupe_upgrade, fatigue_gel, poppers, advent, all_cards as every_card, rename_player, edition_packs, draft_week, collection_bonus, presence, credit_log, divisions, photo_renames, admin_attempts, match_lineups, art_cards, loup, hidden_coin, scratch, art_survey, comeback
 from . import stats_center                    # centre de stats du profil (graphes)
+from . import suspensions                     # suspensions en 1v1 après un carton dans un vrai match
 from sqlalchemy import or_, func
 from .models import (User, Card, Player, OwnedCard, PackState, Listing, Tier, Match, MatchGoal, MatchAssist,
                      Team, TeamSlot, Duel, MatchProposal, UpcomingMatch, MatchMoment, JobRun, PushSubscription, NotifPref, NotifState, PushOutbox, AppSetting, CardUsage)
@@ -76,6 +77,7 @@ app.include_router(communaute.router)           # Cartes de la communauté : pro
 app.include_router(pantheon.router)             # Panthéon : palmarès des saisons et des tournois, records du jeu et du club (en essai)
 app.include_router(duel_stats.router)           # mes stats 1v1 (bilan, face à face, cartes, buteurs), visibles par moi seul
 app.include_router(stats_center.router)         # centre de stats du profil (graphes) : crédits et 1v1 détaillé pour soi seul
+app.include_router(suspensions.router)          # suspensions en 1v1 après un carton (public : qui est suspendu jusqu'à quand)
 app.include_router(draft.router)                # mode draft : match en direct, équipe construite aux enchères (comptes choisis)
 app.include_router(cosmetics.router)         # titres et cadres de profil
 app.include_router(chat.router)              # chat général et fil d'activité
@@ -207,6 +209,13 @@ def _safe_loup(db):
         return None
 
 
+def _safe_suspensions(db):
+    try:
+        return suspensions.public(db)
+    except Exception:
+        return []
+
+
 def _safe_coin(db):
     try:
         return hidden_coin.state(db)
@@ -289,6 +298,7 @@ def me(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
             "draft_week": draft_week.status(db),                  # semaine draft du mois (annonce, ouverte, terminée) : bandeau de l'onglet 1v1
             "features": features.flags_for(db, user),             # fonctions en essai : {nom: accès} (draft, pantheon…)
             "features_public": features.public_flags(db),         # {nom: ouverte à tous} : plus de badge « essai » sur le site
+            "suspensions": _safe_suspensions(db),            # joueurs du club suspendus en 1v1 après un carton : [{player_name, kind, ends_at}]
             "division": divisions.state(db, user),                # division de saison 1v1 (barre de l'onglet 1v1)
         }
     return {
@@ -325,6 +335,7 @@ def me(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
             "draft_week": draft_week.status(db),                  # semaine draft du mois (annonce, ouverte, terminée) : bandeau de l'onglet 1v1
             "features": features.flags_for(db, user),             # fonctions en essai : {nom: accès} (draft, pantheon…)
             "features_public": features.public_flags(db),         # {nom: ouverte à tous} : plus de badge « essai » sur le site
+            "suspensions": _safe_suspensions(db),            # joueurs du club suspendus en 1v1 après un carton : [{player_name, kind, ends_at}]
             "division": divisions.state(db, user),                # division de saison 1v1 (barre de l'onglet 1v1)
     }
 
@@ -1841,6 +1852,9 @@ def admin_record_match(payload: schemas.AdminRecordMatchRequest, db: Session = D
     for name in payload.cartons_rouges:
         find_player(name).cartons_rouges += 1
 
+    # un carton : toutes les cartes du joueur suspendues en 1v1 (jaune 1 jour, rouge 3 jours) à partir de maintenant, annonce dans le chat
+    suspended = suspensions.record(db, match.id, payload.cartons_jaunes, payload.cartons_rouges)
+
     if motm_player:
         motm_player.homme_du_match_count += 1
 
@@ -1867,6 +1881,7 @@ def admin_record_match(payload: schemas.AdminRecordMatchRequest, db: Session = D
             "upcoming_removed": removed_upcoming,
             "stade": stade_player.name if stade_player else None, "stade_card_created": stade_created,
             "gold_cards_created": moment_cards,
+            "suspensions": suspended,                 # joueurs suspendus en 1v1 après un carton (jusqu'à quand)
             "motm_vote": {"id": vote.id, "closes_at": vote.closes_at.isoformat(), "players": json.loads(vote.players_json)} if vote is not None else None}
 
 
@@ -1914,6 +1929,8 @@ def admin_delete_match(payload: schemas.AdminDeleteMatchRequest, db: Session = D
         reverted["homme_du_match"] = match.motm_player.name
     if motm.cancel_for_match(db, match.id):                  # vote encore ouvert : annulé (un vote clôturé reste acquis)
         reverted["vote_homme_du_match"] = "annulé"
+    if suspensions.remove_for_match(db, match.id):           # les suspensions des cartons de ce match sont levées
+        reverted["suspensions"] = "levées"
 
     warnings = []
     if match.lineup_json is None:

@@ -39,7 +39,7 @@ from .game_logic import (card_note, TIER_FAN_BONUS, TIER_MASCOT_BONUS, TIER_EQUI
                          LOUP_CREDITS_BY_TIER, LOUP_DAILY_CAP, EQUIPMENT_FATIGUE_REDUCTION, EQUIPMENT_FATIGUE_MAX, equipment_fatigue_reduction,
                          card_kind, is_fan, is_equipment, is_mascot)
 from .models import User, Card, OwnedCard, MatchProposal, ProposalSlot, ProposalEquipment, Duel, CardUsage
-from . import card_levels, fatigue, game_logic
+from . import card_levels, fatigue, game_logic, suspensions
 
 # ----------------------------------------------------------------- Règles ----
 
@@ -617,7 +617,8 @@ def create_proposal(db: Session, user: User, formation, tactic, stake, slots, ca
         raise DuelError("L'enveloppe de l'arbitre ne peut pas être négative")
     if user.credits < stake + referee_bid:
         raise DuelError("Pas assez de crédits : mise %d%s" % (stake, (" + enveloppe de l'arbitre %d = %d" % (referee_bid, stake + referee_bid)) if referee_bid else ""))
-    validate_team(db, user, formation, tactic, slots, captain_card_id, fan_card_id, equipment_card_ids, mascot_card_id)
+    team = validate_team(db, user, formation, tactic, slots, captain_card_id, fan_card_id, equipment_card_ids, mascot_card_id)
+    _check_suspended(db, team)                                        # carton dans un vrai match : pas de 1v1 pendant la suspension
 
     credit_log.add(user, -stake, "Mise 1v1 (défi publié)"); credit_log.add(user, -referee_bid, "Enveloppe de l'arbitre")   # séquestre : rendu si le défi est annulé ; la mise est jouée, l'enveloppe est dépensée
     proposal = MatchProposal(creator_id=user.id, stake=stake, referee_bid=referee_bid, formation=formation, tactic=tactic,
@@ -631,6 +632,19 @@ def create_proposal(db: Session, user: User, formation, tactic, stake, slots, ca
         db.add(ProposalEquipment(proposal_id=proposal.id, card_id=equipment_id))
     db.commit()
     return proposal
+
+
+def _team_cards(team) -> list:
+    """Toutes les cartes d'une équipe rendue par validate_team : joueurs, capitaine, Fan, équipements, Loup."""
+    cards, captain, fan, equipment, mascot = team
+    return [c for c, _ in cards] + [captain, fan, mascot] + list(equipment or [])
+
+
+def _check_suspended(db: Session, team):
+    """Carton dans un vrai match (module suspensions) : une carte suspendue ne joue pas en 1v1 (DuelError)."""
+    hit = suspensions.blocking(db, _team_cards(team))
+    if hit:
+        raise DuelError(suspensions.message(*hit))
 
 
 def ultra_progress(db: Session, player: User) -> dict:
@@ -689,6 +703,7 @@ def play_proposal(db: Session, challenger: User, proposal_id: str, formation, ta
 
     cards_c, captain_c, fan_c, equip_c, mascot_c = validate_team(db, challenger, formation, tactic, slots, captain_card_id,
                                                                  fan_card_id, equipment_card_ids, mascot_card_id)
+    _check_suspended(db, (cards_c, captain_c, fan_c, equip_c, mascot_c))
 
     proposal_slots = [{"card_id": s.card_id, "slot_category": s.slot_category} for s in proposal.slots]
     try:
@@ -700,6 +715,14 @@ def play_proposal(db: Session, challenger: User, proposal_id: str, formation, ta
         db.commit()
         raise DuelError("Ce défi n'était plus valide (l'adversaire n'a plus toutes ses cartes) : "
                         "il a été annulé et sa mise remboursée. Choisis-en un autre.")
+    try:
+        _check_suspended(db, (cards_d, captain_d, fan_d, equip_d, mascot_d))
+    except DuelError:                                                  # une carte du défi a été suspendue depuis sa publication
+        name = suspensions.blocking(db, _team_cards((cards_d, captain_d, fan_d, equip_d, mascot_d)))[0].player.name
+        cancel_proposal(db, proposal)
+        db.commit()
+        raise DuelError("Ce défi n'est plus valide : %s a pris un carton et ses cartes sont suspendues en 1v1. "
+                        "Le défi a été annulé et la mise remboursée. Choisis-en un autre." % name)
 
     forms_c, forms_d = fatigue.forms_for(db, challenger.id), fatigue.forms_for(db, creator.id)      # forme du jour des deux équipes, AVANT ce match
     lv_c, lv_d = card_levels.levels_for(db, challenger.id), card_levels.levels_for(db, creator.id)  # niveaux des deux équipes (joueurs, Fan, Loup, équipement)

@@ -1338,6 +1338,7 @@
   .mys-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;}
   .mys-table td{padding:4px 6px;font-size:13px;}
   /* Centre de stats du profil (graphes SVG dessinés par le site) */
+  .susp-badge{position:absolute;left:4px;bottom:4px;z-index:6;font-size:10px;font-weight:700;padding:2px 5px;border-radius:6px;background:rgba(20,10,30,.82);color:#fff;pointer-events:none;}
   .sc-box{max-width:920px !important;}
   .sc-top{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:10px;}
   .sc-pills{display:flex;gap:4px;flex-wrap:wrap;background:var(--bg-sunk);padding:4px;border-radius:999px;}
@@ -2401,6 +2402,8 @@
       badge.className = 'card-count';
       badge.textContent = '×' + card.quantity;
       el.appendChild(badge);
+      const sp = suspOf(card.player_name);                 // carton dans un vrai match : suspendu en 1v1
+      if (sp) { const s = document.createElement('div'); s.className = 'susp-badge'; s.textContent = (sp.kind === 'rouge' ? '🟥' : '🟨') + ' Suspendu'; s.title = suspTxt(sp); el.appendChild(s); }
     }
     el.style.cursor = 'pointer';
     el.addEventListener('click', () => bonusKind(card) ? openBonusSheet(card) : cardKind(card) === 'trophee' ? openTrophySheet(card) : openPlayerDetail(card.player_name, card.tier, card));
@@ -2717,6 +2720,10 @@
   }
   // Fatigue en 1v1 : 0,85 point de note retiré par % de forme perdu, le même pour toutes les cartes (fatigue.POINTS_PER_PCT, depuis le 18/11/2026)
   const FATIGUE_PTS_PER_PCT = 0.85;
+  // suspensions après un carton (vrai match) : jaune 1 jour, rouge 3 jours, en 1v1 seulement (/me → suspensions, heures de Paris)
+  function parisNowDate(){ return new Date(new Date().toLocaleString('en-US', { timeZone: 'Europe/Paris' })); }
+  function suspOf(name){ const l = (meInfo && meInfo.suspensions) || []; const s = l.find(x => x.player_name === name); return s && new Date(s.ends_at) > parisNowDate() ? s : null; }
+  function suspTxt(s){ const d = new Date(s.ends_at); return (s.kind === 'rouge' ? 'Carton rouge' : 'Carton jaune') + ' : suspendu en 1v1 jusqu\'au ' + d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'numeric' }) + ' à ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + ' (tournoi et défi du club possibles)'; }
   function fatiguePts(formPct){ return Math.max(0, (100 - (+formPct || 100)) * FATIGUE_PTS_PER_PCT); }
   // Fiche d'une de MES cartes : la note du moment en 1v1 ((note + niveau) − fatigue) et le temps avant de revenir à 100 % (1 % par heure)
   function formNowHTML(card){
@@ -3527,7 +3534,7 @@
   }
 
   // ---------- Numéro de version : « Site » (cette page) et « Serveur » doivent afficher le MÊME numéro ----------
-  const SITE_VERSION = '2026.12.11.1';
+  const SITE_VERSION = '2026.12.11.2';
   (async function showVersions(){
     const el = document.getElementById('siteVersionText'); if (!el) return;
     let srv = null; try { srv = (await (await fetch(API_BASE + '/version')).json()).version; } catch(e) { srv = null; }
@@ -6518,7 +6525,8 @@
     const naturalOf = c => cfg.poste_category[(c.poste || '').toUpperCase()] || null;
     const byNote = (a, b) => tmNote(b) - tmNote(a) || a.player_name.localeCompare(b.player_name, 'fr') || a.tier.localeCompare(b.tier);
     const option = c => {
-      const off = naturalOf(c) && naturalOf(c) !== cat;
+      const off = naturalOf(c) && naturalOf(c) !== cat, sp = tmUsesForm() && suspOf(c.player_name);
+      if (sp) return '<option value="' + c.id + '" disabled>' + escapeHtml(c.player_name) + ' · ' + (sp.kind === 'rouge' ? '🟥' : '🟨') + ' suspendu (carton) · ' + tierLabel(c.tier) + '</option>';
       return '<option value="' + c.id + '">' + escapeHtml(c.player_name) + ' · ⭐' + tmNoteTxt(c) + (tmForm(c) < 100 ? ' (forme ' + pctFr(tmForm(c)) + ' %' + (c.form_full_in ? ', 100 % dans ' + fullIn(c.form_full_in) : '') + ')' : '') + (c.level ? ' (Niv. ' + c.level + ')' : '') + ' · ' + escapeHtml(c.poste) + ' · ' + tierLabel(c.tier) + (off ? ' · ⚠ −' + malus + ' %' : '') + '</option>';
     };
     const groups = [];
@@ -6562,7 +6570,7 @@
     const cfg = duelConfig, malus = cfg.out_of_position_malus, sels = tmSelects();
     const naturalOf = c => cfg.poste_category[(c.poste || '').toUpperCase()] || null;
     const used = new Set(), pick = {};
-    const best = (cat, strict) => tm.owned.filter(c => !used.has(c.id) && (strict ? naturalOf(c) === cat : true))
+    const best = (cat, strict) => tm.owned.filter(c => !used.has(c.id) && !(tmUsesForm() && suspOf(c.player_name)) && (strict ? naturalOf(c) === cat : true))
       .map(c => [c, tmNote(c) * (naturalOf(c) && naturalOf(c) !== cat ? 1 - malus : 1)]).sort((a, b) => b[1] - a[1] || a[0].player_name.localeCompare(b[0].player_name, 'fr'))[0];
     [true, false].forEach(strict => sels.forEach((sel, i) => {
       if (pick[i]) return; const b = best(sel.dataset.category, strict); if (b) { pick[i] = b[0].id; used.add(b[0].id); }
