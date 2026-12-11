@@ -17,7 +17,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from .database import get_db
@@ -55,36 +55,162 @@ def _safe(db, f, default=None):
         return default
 
 
-def _score(value, target) -> int:
-    return max(0, min(100, round(100 * (value or 0) / target))) if target else 0
+# ------------------------------------------------------------------ radar comparé aux autres joueurs
+# Branche radar-relatif (11/12/2026, demandé par Théo) : chaque critère n'est plus noté sur un repère fixe mais par rapport aux JOUEURS
+# ACTIFS du site (vrais comptes venus dans les REF_DAYS derniers jours) : note = part des autres joueurs actifs que l'on dépasse
+# (égalité : la moitié), sur 100 ; une valeur à 0 vaut 0 (n'avoir rien fait ne rapporte rien). Note d'un axe = moyenne de ses critères.
+# Les critères datés suivent la période choisie (saison, 30 jours, tout) ; les autres comptent tout l'historique (`dated` faux).
+# Calcul de tout le site gardé en mémoire (`_CACHE`, par période) : refait quand quelqu'un ouvre ses statistiques et que le calcul a plus
+# de CACHE_SECONDS, et une fois par jour par la tâche de fond (`tick`) ; jamais les chiffres d'un autre joueur, seulement ta place.
+REF_DAYS = 30
+CACHE_SECONDS = 300
+ACTIVE_DAYS_MAX = 90           # (« Jours actifs » sur « Tout » : l'historique des crédits n'en garde pas plus)
+MIN_DUELS_FOR_PCT = 10         # % de victoires compté à partir de 10 matchs 1v1 sur la période
+_CACHE = {}
+AXES = [
+    ("competiteur", "Compétiteur", "Les matchs 1v1 : combien tu en joues, combien tu en gagnes, et ton meilleur Elo.",
+     [("duels", "Matchs 1v1 joués", "", True), ("win_pct", "Victoires en 1v1 (dès 10 matchs)", " %", True), ("best_elo", "Meilleur Elo", "", True)]),
+    ("collectionneur", "Collectionneur", "Ta collection : la part des cartes, la complétion du jeu et tes cartes Art.",
+     [("collection", "Cartes différentes", "", False), ("game_pct", "Complétion du jeu", " %", False), ("art", "Cartes Art", "", False)]),
+    ("marchand", "Marchand", "Ce que tu fais avec les autres joueurs : marché, échanges, enchères gagnées.",
+     [("market", "Ventes et achats au marché", "", True), ("swaps", "Échanges", "", True), ("auctions", "Enchères gagnées", "", True)]),
+    ("fidele", "Fidèle", "Ta régularité : les jours où tu es venu jouer, ta plus longue série de connexion et tes Pass terminés.",
+     [("active_days", "Jours actifs", " jours", True), ("best_streak", "Meilleure série de connexion", " jours", False), ("pass_done", "Pass terminés", "", False)]),
+    ("stratege", "Stratège", "Les matchs où il faut bien composer son équipe : défi du club et tournoi.",
+     [("club_wins", "Victoires contre le club", "", True), ("club_hard", "Victoires contre le club Difficile", "", True), ("tourney_wins", "Matchs de tournoi gagnés", "", True)]),
+    ("devin", "Devin", "Ton flair : pronostics des vrais matchs, mini-jeux du jour et votes de l'homme du match.",
+     [("pronos", "Pronostics", "", True), ("minigame", "Jours de mini-jeu", "", True), ("motm", "Votes homme du match", "", True)]),
+]
 
 
-def _part(label, value, target, unit=""):
-    """Un critère d'un axe du radar : sa valeur, le repère qui vaut 100 et la note obtenue (pour l'explication affichée)."""
-    return {"label": label, "value": value or 0, "target": target, "unit": unit, "score": _score(value, target)}
+def _count_by(q) -> dict:
+    return {uid: n or 0 for uid, n in q.all()}
 
 
-def radar(m: dict, win_rate) -> list:
-    """Profil de joueur en 6 axes (0 à 100), d'après les mesures des succès (tout l'historique, la période choisie n'y change rien).
-    Chaque axe = la moyenne de ses critères, chacun noté sur 100 et plafonné (repère : ce qu'un joueur très actif atteint en un mois ou deux).
-    `parts` et `how` servent à l'explication affichée sous le radar (11/12/2026, demandé par Théo)."""
-    axes = [
-        ("competiteur", "Compétiteur", "Les matchs 1v1 : combien tu en joues et combien tu en gagnes.",
-         [_part("Matchs 1v1 joués", m.get("duel_played"), 200), {"label": "Victoires en 1v1", "value": win_rate or 0, "target": 100, "unit": " %", "score": win_rate or 0}]),
-        ("collectionneur", "Collectionneur", "La part des cartes du jeu que tu possèdes (le % de collection).",
-         [{"label": "Collection", "value": m.get("collection") or 0, "target": 100, "unit": " %", "score": round(min(100, m.get("collection") or 0))}]),
-        ("marchand", "Marchand", "Tout ce que tu fais avec les autres joueurs : marché, échanges, enchères gagnées (60 au total = 100).",
-         [_part("Marché + échanges + enchères", (m.get("market") or 0) + (m.get("swaps") or 0) + (m.get("auctions_won") or 0), 60)]),
-        ("fidele", "Fidèle", "Ta régularité : ta plus longue série de connexion et les Pass de saison terminés.",
-         [_part("Meilleure série de connexion", m.get("best_streak"), 30, " jours"), _part("Pass terminés", m.get("pass_completed"), 3)]),
-        ("stratege", "Stratège", "Les matchs où il faut bien composer son équipe : défi du club et tournoi.",
-         [_part("Victoires contre le club", m.get("club_wins"), 100), _part("Matchs de tournoi gagnés", m.get("tourney_wins"), 15),
-          _part("Victoires contre le club Difficile", m.get("club_hard"), 30)]),
-        ("devin", "Devin", "Ton flair : pronostics des vrais matchs, mini-jeux du jour et votes de l'homme du match.",
-         [_part("Pronostics", m.get("pronos"), 5), _part("Jours de mini-jeu", m.get("minigame_days"), 50), _part("Votes homme du match", m.get("motm_votes"), 5)]),
-    ]
-    return [{"id": i, "label": label, "how": how, "parts": parts, "value": round(sum(p["score"] for p in parts) / len(parts))}
-            for i, label, how, parts in axes]
+def site_values(db: Session, scope: str) -> dict:
+    """Les valeurs de chaque critère pour TOUS les vrais comptes, en quelques requêtes groupées : {critère: {utilisateur: valeur}},
+    et `ref` = les joueurs actifs (base de comparaison)."""
+    from . import card_levels, club, tournament, prono, minigame, motm, offers, swaps, club_auctions, battlepass, credit_log, art_cards
+    from .profiles import UserCounter
+    since = _since(scope)
+    users = [u for (u,) in db.query(User.id).filter(User.is_test == False).all()]      # noqa: E712
+    ids = set(users)
+    out = defaultdict(dict)
+    def put(crit, mapping):
+        for uid, v in mapping.items():
+            if uid in ids:
+                out[crit][uid] = out[crit].get(uid, 0) + (v or 0)
+    def dated(q, col):
+        return q.filter(col >= since) if since is not None else q
+    # matchs 1v1, victoires, meilleur Elo
+    played, wins, best = defaultdict(int), defaultdict(int), defaultdict(int)
+    for c, d, sc, sd, ec, ed in dated(db.query(Duel.challenger_id, Duel.defender_id, Duel.score_challenger, Duel.score_defender,
+                                               Duel.elo_challenger_after, Duel.elo_defender_after), Duel.created_at).all():
+        played[c] += 1; played[d] += 1
+        wins[c] += sc > sd; wins[d] += sd > sc
+        best[c] = max(best[c], ec or 0); best[d] = max(best[d], ed or 0)
+    put("duels", played); put("best_elo", best)
+    put("win_pct", {u: round(100 * wins[u] / n) for u, n in played.items() if n >= MIN_DUELS_FOR_PCT})
+    # collection (même liste de cartes que le % de collection), complétion du jeu, Art
+    hidden = game_logic.hidden_collection_tiers(db)
+    put("collection", _count_by(db.query(OwnedCard.user_id, func.count(OwnedCard.card_id)).join(Card, Card.id == OwnedCard.card_id)
+                                .filter(OwnedCard.quantity > 0, Card.tier.notin_(hidden)).group_by(OwnedCard.user_id)))
+    put("game_pct", _safe(db, lambda: card_levels.game_completion(db, users), {}))
+    put("art", _safe(db, lambda: art_cards.owned_counts(db, users)[0] if art_cards.allowed(db) else {}, {}))
+    # marché (hors enchères), échanges, enchères gagnées (joueurs et club)
+    T = offers.Trade
+    put("market", _count_by(dated(db.query(T.seller_id, func.count(T.id)), T.created_at).filter(T.kind != "enchère").group_by(T.seller_id)))
+    put("market", _count_by(dated(db.query(T.buyer_id, func.count(T.id)), T.created_at).filter(T.kind != "enchère").group_by(T.buyer_id)))
+    put("auctions", _count_by(dated(db.query(T.buyer_id, func.count(T.id)), T.created_at).filter(T.kind == "enchère").group_by(T.buyer_id)))
+    L = club_auctions.ClubAuctionLot
+    put("auctions", _count_by(dated(db.query(L.winner_id, func.count(L.auction_id)), L.settled_at).filter(L.status == "won").group_by(L.winner_id)))
+    S = swaps.CardSwap
+    for col in (S.proposer_id, S.target_id):
+        put("swaps", _count_by(dated(db.query(col, func.count(S.id)), S.resolved_at).filter(S.status == "accepted").group_by(col)))
+    # jours actifs (crédits, matchs 1v1, mini-jeu), série de connexion, Pass terminés
+    start = since if since is not None else datetime.utcnow() - timedelta(days=ACTIVE_DAYS_MAX)
+    days = defaultdict(set)
+    for uid, at in db.query(credit_log.CreditLog.user_id, credit_log.CreditLog.at).filter(credit_log.CreditLog.at >= start).all():
+        days[uid].add(_paris(at).date().isoformat())
+    for c, d, at in db.query(Duel.challenger_id, Duel.defender_id, Duel.created_at).filter(Duel.created_at >= start).all():
+        k = _paris(at).date().isoformat(); days[c].add(k); days[d].add(k)
+    first = _paris(start).date().isoformat()
+    for uid, day in db.query(minigame.MinigameRun.user_id, minigame.MinigameRun.day).filter(minigame.MinigameRun.day >= first).all():
+        days[uid].add(day)
+    put("active_days", {u: len(s) for u, s in days.items()})
+    put("best_streak", _count_by(db.query(UserCounter.user_id, UserCounter.value).filter(UserCounter.key == "best_streak")))
+    put("pass_done", _count_by(db.query(battlepass.PassProgress.user_id, func.count()).filter(battlepass.PassProgress.completed == 1).group_by(battlepass.PassProgress.user_id)))
+    # défi du club et tournoi
+    C = club.ClubMatch
+    base = dated(db.query(C.user_id, func.count(C.id)), C.created_at).filter(C.result == "victoire", C.counted == True)      # noqa: E712
+    put("club_wins", _count_by(base.group_by(C.user_id)))
+    put("club_hard", _count_by(base.filter(C.level == "difficile").group_by(C.user_id)))
+    TM = tournament.TournamentMatch
+    put("tourney_wins", _count_by(dated(db.query(TM.winner_id, func.count(TM.id)), TM.decided_at).filter(TM.via == "play").group_by(TM.winner_id)))
+    # pronostics, mini-jeu, votes
+    put("pronos", _count_by(dated(db.query(prono.PronoBet.user_id, func.count(prono.PronoBet.id)), prono.PronoBet.created_at).group_by(prono.PronoBet.user_id)))
+    mq = db.query(minigame.MinigameRun.user_id, func.count())
+    if since is not None:
+        mq = mq.filter(minigame.MinigameRun.day >= _paris(since).date().isoformat())
+    put("minigame", _count_by(mq.group_by(minigame.MinigameRun.user_id)))
+    put("motm", _count_by(dated(db.query(motm.MotmBallot.user_id, func.count()), motm.MotmBallot.updated_at).group_by(motm.MotmBallot.user_id)))
+    # joueurs actifs : venus dans les REF_DAYS derniers jours (sinon, s'il n'y a pas encore de compteur, ceux qui ont une carte)
+    today = game_logic.today_paris().toordinal()
+    ref = {u for (u,) in db.query(UserCounter.user_id).filter(UserCounter.key == "last_visit_day", UserCounter.value >= today - REF_DAYS).all() if u in ids}
+    if not ref:
+        ref = {u for u in out["collection"] if out["collection"][u] > 0}
+    return {"values": {k: dict(v) for k, v in out.items()}, "ref": ref, "art": bool(out.get("art")) or _safe(db, lambda: art_cards.allowed(db), False)}
+
+
+def cached_values(db: Session, scope: str, refresh: bool = True) -> dict:
+    """Le calcul de tout le site pour une période, gardé en mémoire (refait s'il a plus de CACHE_SECONDS et que refresh est vrai)."""
+    hit = _CACHE.get(scope)
+    if hit is None or (refresh and (datetime.utcnow() - hit["at"]).total_seconds() > CACHE_SECONDS):
+        hit = {"at": datetime.utcnow(), **site_values(db, scope)}
+        _CACHE[scope] = hit
+    return hit
+
+
+def tick(db: Session) -> None:
+    """Tâche de fond : une fois par jour (heure de Paris, dès 5 h), le calcul des trois périodes est refait."""
+    now = _paris(datetime.utcnow())
+    if now.hour < 5 or _CACHE.get("_day") == now.date():
+        return
+    _CACHE["_day"] = now.date()
+    for scope in SCOPES:
+        _CACHE.pop(scope, None)
+        cached_values(db, scope)
+
+
+def _rank(value, others: list) -> dict:
+    """Note d'un critère par rapport aux autres joueurs actifs : part de ceux qu'on dépasse (égalité : la moitié) ; 0 si la valeur est 0."""
+    total = len(others) + 1
+    above = sum(1 for o in others if o > value)
+    if not value or value <= 0:
+        return {"score": 0, "rank": None, "total": total}
+    if not others:
+        return {"score": 100, "rank": 1, "total": total}
+    below = sum(1 for o in others if o < value); equal = sum(1 for o in others if o == value)
+    return {"score": round(100 * (below + 0.5 * equal) / len(others)), "rank": above + 1, "total": total}
+
+
+def radar(db: Session, user: User, scope: str = "all") -> dict:
+    """Profil de joueur en 6 axes (0 à 100), comparé aux joueurs actifs du site. Renvoie {axes, active, scope}."""
+    data = cached_values(db, scope)
+    vals, ref = data["values"], data["ref"]
+    axes = []
+    for aid, label, how, crits in AXES:
+        parts = []
+        for key, clabel, unit, is_dated in crits:
+            if key == "art" and not data.get("art"):
+                continue                                   # (cartes Art pas encore ouvertes à tous : ce critère n'existe pas)
+            col = vals.get(key, {})
+            mine = col.get(user.id, 0)
+            others = [col.get(u, 0) for u in ref if u != user.id]
+            parts.append({"key": key, "label": clabel, "unit": unit, "dated": is_dated, "value": mine, **_rank(mine, others)})
+        axes.append({"id": aid, "label": label, "how": how, "parts": parts,
+                     "value": round(sum(p["score"] for p in parts) / len(parts)) if parts else 0})
+    return {"axes": axes, "active": len(ref | {user.id}), "scope": scope, "computed_at": data["at"].isoformat() + "Z"}
 
 
 def _duels(db, user, since):
@@ -259,7 +385,6 @@ def build(db: Session, user: User, viewer: User, scope: str = "all") -> dict:
     since = _since(scope)
     me = viewer.id == user.id
     prof = profiles.profile_out(db, user)
-    m = profiles.metrics(db, user)
     dv = divisions.division_of(user.elo or 1000)
     from . import card_levels
     days = (datetime.utcnow() - user.created_at).days if user.created_at else None
@@ -269,7 +394,7 @@ def build(db: Session, user: User, viewer: User, scope: str = "all") -> dict:
         "game_completion_pct": _safe(db, lambda: card_levels.game_completion(db, [user.id]).get(user.id, 0.0), 0.0),
         "packs_opened": prof["packs_opened"], "best_streak": prof["best_streak"], "badges": prof["badges"]["earned"],
         "badges_total": prof["badges"]["total"], "member_since": prof["member_since"], "days": days,
-        "radar": radar(m, prof["duels"].get("win_rate")),
+        "radar": _safe(db, lambda: radar(db, user, scope), {"axes": [], "active": 0, "scope": scope}),
     }
     return {
         "pseudo": user.pseudo, "me": me, "scope": scope,
