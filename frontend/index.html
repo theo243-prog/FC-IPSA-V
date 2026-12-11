@@ -3554,7 +3554,7 @@
   }
 
   // ---------- Numéro de version : « Site » (cette page) et « Serveur » doivent afficher le MÊME numéro ----------
-  const SITE_VERSION = '2026.12.11.5';
+  const SITE_VERSION = '2026.12.11.6';
   (async function showVersions(){
     const el = document.getElementById('siteVersionText'); if (!el) return;
     let srv = null; try { srv = (await (await fetch(API_BASE + '/version')).json()).version; } catch(e) { srv = null; }
@@ -7629,14 +7629,18 @@
   const scDivOf = elo => { const L = (SC.data && SC.data.duel.divisions) || []; let r = L[0]; L.forEach(d => { if (d.from == null || elo >= d.from) r = d; }); return r; };
 
   // explication des 6 axes du radar : pour chacun, ce qui compte, ses chiffres et le repère qui vaut 100
-  function scRadarHelp(axes){
+  // explication des 6 axes du radar (comparé aux joueurs actifs, branche radar-relatif) : pour chacun, ce qui compte, tes chiffres et ta place
+  function scRadarHelp(r){
+    const per = { season: 'sur la saison', '30d': 'sur les 30 derniers jours', all: 'depuis le début' }[r.scope] || '';
     const fmt = p => scN(Math.round(p.value * 10) / 10) + (p.unit || '');
-    return '<div class="sc-radar-help">' + axes.map(a => '<details><summary><b>' + scE(a.label) + '</b><span class="sc-rh-v">' + a.value + ' / 100</span></summary>' +
-      '<p>' + scE(a.how || '') + '</p>' + (a.parts || []).map(p => '<div class="sc-rh-row"><span>' + scE(p.label) + '</span><span>' + fmt(p) + ' sur ' + scN(p.target) + (p.unit || '') + '</span><b>' + p.score + '</b></div>').join('') +
+    const place = p => p.rank ? (p.rank === 1 ? '1er' : p.rank + 'e') + ' sur ' + p.total : 'pas encore';
+    return '<div class="sc-radar-help">' + r.axes.map(a => '<details><summary><b>' + scE(a.label) + '</b><span class="sc-rh-v">' + a.value + ' / 100</span></summary>' +
+      '<p>' + scE(a.how || '') + ' Tu fais mieux que ' + a.value + ' % des joueurs actifs.</p>' +
+      (a.parts || []).map(p => '<div class="sc-rh-row"><span>' + scE(p.label) + (p.dated ? '' : ' <i title="Compte tout l\'historique, quelle que soit la période">∞</i>') + '</span><span>' + fmt(p) + ' · ' + place(p) + '</span><b>' + p.score + '</b></div>').join('') +
       ((a.parts || []).length > 1 ? '<div class="sc-rh-sum">Note = moyenne des ' + a.parts.length + ' critères</div>' : '') + '</details>').join('') +
-      '<p class="sc-note">Chaque critère est noté sur 100 (au-delà du repère, il reste à 100). Le radar compte tout l\'historique : la période choisie en haut ne le change pas.</p></div>';
-  }
-  function scOverview(d){
+      '<p class="sc-note">Chaque note dépend des autres : elle dit quelle part des ' + r.active + ' joueurs actifs (venus ces 30 derniers jours) tu dépasses, ' + per +
+      ' (∞ : tout l\'historique). Rien fait = 0. Le meilleur a 100, celui du milieu environ 50 : ta note peut baisser si les autres progressent.</p></div>';
+  }  function scOverview(d){
     const o = d.overview, du = (d.duel && d.duel.period) || o.duels || {};
     const per = SC.scope === 'season' ? ' (saison)' : SC.scope === '30d' ? ' (30 jours)' : '';
     return '<div class="sc-tiles">' + scTile(scN(o.elo) + ' ' + (o.division ? o.division.icon : ''), 'Elo · ' + scE(o.division ? o.division.name : '')) +
@@ -7644,7 +7648,7 @@
       scTile(o.completion_pct + ' %', 'de la collection') + scTile(o.game_completion_pct + ' %', 'du jeu complété') + scTile(scN(o.packs_opened), 'packs ouverts') +
       scTile(o.badges + ' / ' + o.badges_total, 'niveaux de succès') + scTile(scN(o.best_streak), 'jours de connexion (record)') +
       scTile(o.days != null ? scN(o.days) : '—', 'jours depuis l\'inscription') + '</div>' +
-      '<div class="sc-grid2">' + scCard('🕸️ Profil de joueur', scRadar(o.radar) + scRadarHelp(o.radar), 'Chaque axe est noté sur 100 : touche un nom pour voir comment il est calculé') +
+      '<div class="sc-grid2">' + scCard('🕸️ Profil de joueur' + per, o.radar && o.radar.axes && o.radar.axes.length ? scRadar(o.radar.axes) + scRadarHelp(o.radar) : scEmpty(), 'Comparé aux joueurs actifs : touche un nom pour voir le détail') +
       scCard('⚔️ Bilan 1v1' + per, scDonut([{ label: 'Victoires', value: du.won || 0, color: SC_RES.V }, { label: 'Nuls', value: du.drawn || 0, color: SC_RES.N }, { label: 'Défaites', value: du.lost || 0, color: SC_RES.D }], scN(du.played || 0), 'matchs')) + '</div>';
   }
   function scDuel(d){

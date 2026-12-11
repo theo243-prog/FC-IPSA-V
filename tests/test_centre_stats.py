@@ -36,7 +36,7 @@ ok(c.get("/users/cs1/stats-center?scope=year", headers=H["cs1"]).status_code == 
 print("2) MES STATS")
 r = c.get("/users/cs1/stats-center", headers=H["cs1"]); d = r.json()
 ok(r.status_code == 200 and d["me"] is True, "mon centre de stats")
-ok(len(d["overview"]["radar"]) == 6 and all(0 <= x["value"] <= 100 for x in d["overview"]["radar"]), "radar à 6 axes entre 0 et 100")
+ok(len(d["overview"]["radar"]["axes"]) == 6 and all(0 <= x["value"] <= 100 for x in d["overview"]["radar"]["axes"]), "radar à 6 axes entre 0 et 100 (comparé aux joueurs actifs depuis le 11/12/2026)")
 ok(len(d["duel"]["elo_points"]) == 5 and d["duel"]["elo_points"][-1]["elo"] == 1040, "courbe d'Elo : départ + 4 matchs")
 mo = d["duel"]["months"]
 ok(sum(x["wins"] for x in mo) == 2 and sum(x["draws"] for x in mo) == 1 and sum(x["losses"] for x in mo) == 1, "V / N / D par mois")

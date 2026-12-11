@@ -36,10 +36,10 @@ ok(al["duel"]["period"]["played"] == 420 and m30["duel"]["period"]["played"] == 
 ok(get("30d", "sa2")["duel"]["period"]["played"] == 20, "même chose vu par un autre joueur")
 
 print("2) EXPLICATIONS DU RADAR")
-rad = al["overview"]["radar"]
+rad = al["overview"]["radar"]["axes"]
 ok(len(rad) == 6 and all(x.get("how") and x.get("parts") for x in rad), "chaque axe a son explication et ses critères")
 comp = next(x for x in rad if x["id"] == "competiteur")
-ok(comp["parts"][0]["value"] == 420 and comp["parts"][0]["target"] == 200 and comp["parts"][0]["score"] == 100, "Compétiteur : 420 matchs sur 200 = 100")
+ok(comp["parts"][0]["value"] == 420 and comp["parts"][0]["score"] == 100 and comp["parts"][0]["rank"] == 1, "Compétiteur : 420 matchs, 1er des joueurs actifs = 100")
 ok(all(x["value"] == round(sum(p["score"] for p in x["parts"]) / len(x["parts"])) for x in rad), "note de l'axe = moyenne de ses critères")
 
 print("3) CARTES ART : PROFIL, COMPLÉTION DU JEU, CLASSEMENT")

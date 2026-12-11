@@ -2400,6 +2400,7 @@ def _background_tick():
     _tick(every_card.tick)                   # comptes « toutes les cartes » : chaque nouvelle carte donnée tout de suite
     _tick(motm.tick)                        # fin des votes « homme du match » (24 h)
     _tick(suspensions.backfill)             # cartons d'un match déjà enregistré sans suspension (encore dans leur délai)
+    _tick(stats_center.tick)                # radar des statistiques : comparaison aux joueurs actifs refaite une fois par jour (dès 5 h)
     _tick(art_cards.tick)                   # cartes Art : la carte d'un joueur dont l'image vient d'être posée
     _tick(communaute.tick)                  # cartes de la communauté : résultat du vote du jour (20 h)
     _tick(draft.tick)                       # mode draft : parties abandonnées, tours écoulés
