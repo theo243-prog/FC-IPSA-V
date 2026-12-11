@@ -59,21 +59,32 @@ def _score(value, target) -> int:
     return max(0, min(100, round(100 * (value or 0) / target))) if target else 0
 
 
+def _part(label, value, target, unit=""):
+    """Un critère d'un axe du radar : sa valeur, le repère qui vaut 100 et la note obtenue (pour l'explication affichée)."""
+    return {"label": label, "value": value or 0, "target": target, "unit": unit, "score": _score(value, target)}
+
+
 def radar(m: dict, win_rate) -> list:
-    """Profil de joueur en 6 axes (0 à 100), d'après les mesures des succès. Repères : ce qu'un joueur très actif atteint en un mois ou deux."""
-    duel = (_score(m.get("duel_played"), 200) + (win_rate or 0)) / 2
-    trade = _score(m.get("market", 0) + m.get("swaps", 0) + m.get("auctions_won", 0), 60)
-    loyal = (_score(m.get("best_streak"), 30) + _score(m.get("pass_completed"), 3)) / 2
-    strat = (_score(m.get("club_wins"), 100) + _score(m.get("tourney_wins"), 15) + _score(m.get("club_hard"), 30)) / 3
-    seer = (_score(m.get("pronos"), 5) + _score(m.get("minigame_days"), 50) + _score(m.get("motm_votes"), 5)) / 3
-    return [
-        {"id": "competiteur", "label": "Compétiteur", "value": round(duel)},
-        {"id": "collectionneur", "label": "Collectionneur", "value": round(min(100, m.get("collection") or 0))},
-        {"id": "marchand", "label": "Marchand", "value": round(trade)},
-        {"id": "fidele", "label": "Fidèle", "value": round(loyal)},
-        {"id": "stratege", "label": "Stratège", "value": round(strat)},
-        {"id": "devin", "label": "Devin", "value": round(seer)},
+    """Profil de joueur en 6 axes (0 à 100), d'après les mesures des succès (tout l'historique, la période choisie n'y change rien).
+    Chaque axe = la moyenne de ses critères, chacun noté sur 100 et plafonné (repère : ce qu'un joueur très actif atteint en un mois ou deux).
+    `parts` et `how` servent à l'explication affichée sous le radar (11/12/2026, demandé par Théo)."""
+    axes = [
+        ("competiteur", "Compétiteur", "Les matchs 1v1 : combien tu en joues et combien tu en gagnes.",
+         [_part("Matchs 1v1 joués", m.get("duel_played"), 200), {"label": "Victoires en 1v1", "value": win_rate or 0, "target": 100, "unit": " %", "score": win_rate or 0}]),
+        ("collectionneur", "Collectionneur", "La part des cartes du jeu que tu possèdes (le % de collection).",
+         [{"label": "Collection", "value": m.get("collection") or 0, "target": 100, "unit": " %", "score": round(min(100, m.get("collection") or 0))}]),
+        ("marchand", "Marchand", "Tout ce que tu fais avec les autres joueurs : marché, échanges, enchères gagnées (60 au total = 100).",
+         [_part("Marché + échanges + enchères", (m.get("market") or 0) + (m.get("swaps") or 0) + (m.get("auctions_won") or 0), 60)]),
+        ("fidele", "Fidèle", "Ta régularité : ta plus longue série de connexion et les Pass de saison terminés.",
+         [_part("Meilleure série de connexion", m.get("best_streak"), 30, " jours"), _part("Pass terminés", m.get("pass_completed"), 3)]),
+        ("stratege", "Stratège", "Les matchs où il faut bien composer son équipe : défi du club et tournoi.",
+         [_part("Victoires contre le club", m.get("club_wins"), 100), _part("Matchs de tournoi gagnés", m.get("tourney_wins"), 15),
+          _part("Victoires contre le club Difficile", m.get("club_hard"), 30)]),
+        ("devin", "Devin", "Ton flair : pronostics des vrais matchs, mini-jeux du jour et votes de l'homme du match.",
+         [_part("Pronostics", m.get("pronos"), 5), _part("Jours de mini-jeu", m.get("minigame_days"), 50), _part("Votes homme du match", m.get("motm_votes"), 5)]),
     ]
+    return [{"id": i, "label": label, "how": how, "parts": parts, "value": round(sum(p["score"] for p in parts) / len(parts))}
+            for i, label, how, parts in axes]
 
 
 def _duels(db, user, since):
@@ -100,8 +111,14 @@ def duel_public(db, user, since) -> dict:
         key = _paris(d.created_at).strftime("%Y-%m")
         mo = months.setdefault(key, {"month": key, "label": seasons.label_of(key), "wins": 0, "draws": 0, "losses": 0})
         mo[{"V": "wins", "N": "draws", "D": "losses"}[duel_stats._result(mine, theirs)]] += 1
+    if len(points) > MAX_POINTS:            # (11/12/2026 : couper aux 300 derniers rendait « Saison », « 30 jours » et « Tout » identiques pour un
+        step = (len(points) - 1) / (MAX_POINTS - 1)    # joueur de plus de 300 matchs ; on garde des points répartis sur TOUTE la période, le premier et le dernier compris)
+        points = [points[round(i * step)] for i in range(MAX_POINTS)]
+    wins = sum(m["wins"] for m in months.values()); draws = sum(m["draws"] for m in months.values()); losses = sum(m["losses"] for m in months.values())
     return {
-        "elo_points": points[-MAX_POINTS:],
+        "elo_points": points,
+        "period": {"played": wins + draws + losses, "won": wins, "drawn": draws, "lost": losses,       # bilan de la PÉRIODE choisie (vue d'ensemble)
+                   "win_rate": round(100 * wins / (wins + draws + losses)) if wins + draws + losses else None},
         "divisions": [{"id": i, "name": n, "icon": ic, "from": f} for i, n, ic, f in divisions.DIVISIONS],
         "months": [months[k] for k in sorted(months)],
         "division_history": _safe(db, lambda: divisions.history(db, user.id), []),

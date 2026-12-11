@@ -41,10 +41,11 @@ ok((u.pack_state.rare_pack_tokens or 0) == rare0 + 1 and (u.pack_state.match_pac
 ok(me["division"]["division"]["id"] == "diamant" and me["division"]["next"]["id"] == "champion" and me["division"]["progress"] == 25, "/me : Diamant, 25 %% vers Champion (%s)" % me["division"]["progress"])
 labels = [r.label for r in db.query(CL.CreditLog).filter_by(user_id=u.id).all()]
 ok({"Division Or", "Division Platine", "Division Diamant"} <= set(labels), "chaque récompense est dans l'historique des crédits")
-c.get("/me", headers=H["dvhaut"]); ok(U("dvhaut").credits == cr0 + 300, "une seule fois : un deuxième /me ne donne rien")
+div_cr = lambda: (db.expire_all(), sum(r.delta for r in db.query(CL.CreditLog).filter_by(user_id=u.id).all() if (r.label or "").startswith("Division")))[1]      # (le succès « Grimpeur » du 11/12/2026 rapporte aussi des crédits : seules les récompenses de division comptent ici)
+c.get("/me", headers=H["dvhaut"]); ok(div_cr() == 300, "une seule fois : un deuxième /me ne donne rien")
 u = U("dvhaut"); u.elo = 1100; db.commit(); c.get("/me", headers=H["dvhaut"])
 u = U("dvhaut"); u.elo = 1700; db.commit(); c.get("/me", headers=H["dvhaut"])
-ok(U("dvhaut").credits == cr0 + 300, "redescendre en Argent puis remonter : pas de deuxième récompense ce mois-ci")
+ok(div_cr() == 300, "redescendre en Argent puis remonter : pas de deuxième récompense ce mois-ci")
 me = c.get("/me", headers=H["dvhaut"]).json()
 ok(me["division"]["season_best"]["id"] == "diamant" and me["division"]["rewarded"] == ["or", "platine", "diamant"], "meilleure division du mois et récompenses prises")
 u = U("dvhaut"); u.elo = 1100; db.commit()

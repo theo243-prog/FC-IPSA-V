@@ -116,7 +116,7 @@ ok(MI.daily_count(db, U("bob"), "loup_credits") == 1 and MI.daily_count(db, U("b
 
 print("6) SUCCÈS DE LA MEUTE")
 L = {l["id"]: l for l in PR.LADDERS}
-ok(L["meute"]["goals"] == [10, 50, 150, 400] and L["hurleur"]["goals"] == [1, 5, 15], "succès Meute (10/50/150/400) et Hurleur (1/5/15)")
+ok(L["meute"]["goals"][:4] == [10, 50, 150, 400] and L["meute"].get("master_at") == 4 and L["hurleur"]["goals"] == [1, 5, 15], "succès Meute (10/50/150/400) et Hurleur (1/5/15)")
 ok(CO.MASTER_TITLES["meute"] == "Chef de meute" and CO.MASTER_TITLES["hurleur"] == "Enfant de la lune" and CO.BASE_TITLES["meute"] == "Louveteau", "titres : Louveteau, Chef de meute, Hurleur, Enfant de la lune")
 m = PR.metrics(db, U("ana"))
 ok(m["loup_matches"] >= 10 and m["loup_howls"] == 2, "mesures des succès : matchs avec un Loup et hurlements (%s, %s)" % (m["loup_matches"], m["loup_howls"]))

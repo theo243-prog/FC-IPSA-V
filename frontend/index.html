@@ -70,6 +70,10 @@
     pointer-events:none; z-index:0;
   }
   #app{position:relative;z-index:1;}
+  /* neige de décembre (script en bas de page) : flocons derrière le contenu, couche de neige en bas de l'écran, sans bloquer les clics */
+  .snow-fx{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:0;}
+  .snow-bank{position:fixed;left:0;right:0;bottom:0;width:100%;height:22px;pointer-events:none;z-index:3;filter:drop-shadow(0 -1px 3px rgba(120,60,140,.18));}
+  @media (min-width:700px){.snow-bank{height:30px;}}
   /* largeur du site : 960 px sur un petit écran ; sur un écran d'ordinateur, plus large (jusqu'à 1280 px) mais en gardant une bande vide d'au moins 64 px de chaque côté,
      pour faire défiler la page à la molette sans tomber dans une liste qui défile toute seule (13/11/2026 : entre-deux entre 960 et toute la largeur) */
   :root{--site-max:960px;}
@@ -242,7 +246,7 @@
   .secret-count{display:inline-block;font-weight:800;font-size:13px;border-radius:999px;padding:3px 12px;background:linear-gradient(90deg,#2A2340,#4B3D70);color:#F3E9FF;}
   .badge-lvl{display:inline-block;font-size:10.5px;font-weight:800;border-radius:999px;padding:1px 9px;margin-top:5px;}
   .lvl-Bronze{background:#E7C9A5;color:#5A3A16;} .lvl-Argent{background:#E3E8EC;color:#3A4750;} .lvl-Or{background:#FFE08A;color:#6A4A00;}
-  .lvl-Diamant{background:#BFE9FF;color:#0B4C6E;} .lvl-Légende{background:linear-gradient(90deg,#C7A2F5,#FFD45C);color:#2A0F3D;}
+  .lvl-Diamant{background:#BFE9FF;color:#0B4C6E;} .lvl-Légende{background:linear-gradient(90deg,#C7A2F5,#FFD45C);color:#2A0F3D;} .lvl-Mythique{background:linear-gradient(90deg,#FF5FA2,#7A3FC9,#3FB8C9);color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.35);}
   .b-bar{height:5px;background:var(--bg-elevated);border-radius:5px;overflow:hidden;margin-top:6px;}
   .b-bar>i{display:block;height:100%;background:var(--accent);border-radius:5px;}
   .b-prog{font-size:10.5px;color:var(--text-muted);margin-top:3px;line-height:1.2;}
@@ -1378,6 +1382,16 @@
   .sc-heat div{border-radius:4px;background:var(--bg-elevated);cursor:pointer;}
   .sc-empty{font-size:13px;color:var(--text-muted);text-align:center;padding:18px 6px;}
   .sc-note{font-size:12px;color:var(--text-muted);margin:4px 0 10px;}
+  .sc-radar-help{margin-top:8px;text-align:left;}
+  .sc-radar-help details{border-top:1px solid var(--border, rgba(0,0,0,.08));padding:6px 2px;}
+  .sc-radar-help summary{cursor:pointer;display:flex;justify-content:space-between;align-items:center;font-size:13px;list-style:none;}
+  .sc-radar-help summary::-webkit-details-marker{display:none;}
+  .sc-radar-help summary::before{content:'▸';margin-right:6px;transition:transform .15s;} .sc-radar-help details[open] summary::before{transform:rotate(90deg);}
+  .sc-radar-help summary b{flex:1;}
+  .sc-rh-v{font-weight:700;color:#7A3FC9;}
+  .sc-radar-help p{font-size:12px;margin:4px 0 6px;color:var(--text-muted);}
+  .sc-rh-row{display:grid;grid-template-columns:1fr auto 34px;gap:8px;font-size:12px;padding:2px 0;} .sc-rh-row b{text-align:right;}
+  .sc-rh-sum{font-size:11px;color:var(--text-muted);text-align:right;margin-top:2px;}
   .sc-priv{font-size:12px;color:var(--text-muted);margin:-4px 0 10px;}
   @keyframes scIn{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:none;}}
   @keyframes scGrow{from{transform:scaleX(0);}to{transform:scaleX(1);}}
@@ -3068,7 +3082,7 @@
   function renderProfile(p, badges, mine, secrets){
     const body = document.getElementById('modalBody'), d = p.duels;
     const since = p.member_since ? 'Membre depuis le ' + p.member_since.split('-').reverse().join('/') : '';
-    const tiersHTML = p.tiers.map(t => '<div class="tb"><span class="tb-name">' + escapeHtml(tierLabel(t.tier)) + '</span><span class="tb-bar"><i style="width:' + Math.round(100 * t.owned / t.total) + '%;background:' + (TIER_COLORS[t.tier] || '#999') + '"></i></span><span class="tb-n">' + t.owned + '/' + t.total + '</span></div>').join('');
+    const tiersHTML = p.tiers.map(t => '<div class="tb"' + (t.outside_pct ? ' title="Les cartes Art comptent dans la complétion du jeu, pas dans le % de collection"' : '') + '><span class="tb-name">' + escapeHtml(tierLabel(t.tier)) + '</span><span class="tb-bar"><i style="width:' + Math.round(100 * t.owned / t.total) + '%;background:' + (TIER_COLORS[t.tier] || '#999') + '"></i></span><span class="tb-n">' + t.owned + '/' + t.total + '</span></div>').join('');
     const achievementsHTML = mine && badges ? '<div class="badge-grid">' + badges.map(b => badgeTileHTML(b, true)).join('') + '</div>'
       : (p.badges.top.length ? '<div class="badge-grid">' + p.badges.top.map(b => badgeTileHTML(b, false)).join('') + '</div>' : '<p class="muted">Aucun succès pour l\'instant.</p>');
     const bnr = passItem(p.banner); body.innerHTML = '<div class="profile-head' + (bnr ? ' has-banner' + (bnr.style.holo ? ' banner-holo' : '') : '') + '"' + (bnr ? ' style="background:' + bnr.style.bg + ';"' : '') + '>' + (bnr ? '<div class="banner-deco" aria-hidden="true">' + bnr.style.emoji.repeat(6) + '</div>' : '') + '<div class="profile-avatar' + (p.frame ? ' fr-' + p.frame : '') + '" id="profAvatar">' + (p.avatar ? '<img alt="Photo de ' + escapeHtml(p.pseudo) + '" src="' + API_BASE + '/users/' + encodeURIComponent(p.pseudo) + '/avatar?v=' + p.avatar + '">' : escapeHtml(p.pseudo.charAt(0).toUpperCase())) + (mine ? '<button type="button" class="profile-avatar-btn" id="profAvatarBtn" title="' + (p.avatar ? 'Changer ma photo' : 'Ajouter une photo') + '" aria-label="' + (p.avatar ? 'Changer ma photo' : 'Ajouter une photo') + '">📷</button>' : '') + '</div><div><div class="profile-pseudo' + ncClass(p.name_color) + '" style="font-weight:800;font-size:17px;">' + badgeHTML(p.badge) + escapeHtml(p.pseudo) + starsHTML(p.stars) + '</div>' + (p.title ? '<div class="profile-title' + titleCls(p.title) + '">' + escapeHtml(p.title) + '</div>' : '') + '<div class="profile-meta">' + since +
@@ -3540,7 +3554,7 @@
   }
 
   // ---------- Numéro de version : « Site » (cette page) et « Serveur » doivent afficher le MÊME numéro ----------
-  const SITE_VERSION = '2026.12.11.4';
+  const SITE_VERSION = '2026.12.11.5';
   (async function showVersions(){
     const el = document.getElementById('siteVersionText'); if (!el) return;
     let srv = null; try { srv = (await (await fetch(API_BASE + '/version')).json()).version; } catch(e) { srv = null; }
@@ -4989,7 +5003,7 @@
       return '<h3>Qui a la plus belle collection ?</h3><p>Les joueurs sont classés par <b>pourcentage de collection</b> : le nombre de cartes différentes que tu possèdes divisé par le nombre de cartes qui existent dans le jeu, <b>sans exception</b> (cartes secrètes et éditions limitées comprises, même terminées). En cas d\'égalité, ce sont les <b>succès validés</b> (colonne « Succès », sur tous les niveaux de succès qui existent) qui départagent ; si c\'est encore égal, le nombre de crédits tranche.</p>' +
         '<ul><li><b>Jeu</b> : la <b>complétion du jeu</b>, plus exigeante que la collection. 100 % = avoir toutes les cartes ET toutes celles qui évoluent (communes, rares et éditions des joueurs) au niveau 5. Une carte qui n\'évolue pas compte en entier dès que tu l\'as ; une carte qui évolue compte pour moitié, puis un dixième de plus par niveau.</li>' +
         '<li>Clique sur un joueur pour ouvrir son <b>profil</b> : sa collection en %, ses matchs 1v1, sa vitrine de cartes et ses succès. Le bouton « Voir sa collection » ouvre ses cartes.</li><li>Touche ton propre pseudo, en haut de la page, pour voir <b>ton profil</b> et choisir ta vitrine.</li><li>Les comptes de test ne sont pas classés.</li></ul>' +
-        '<h3>Les succès</h3><p>Chaque joueur gagne des <b>succès</b> en jouant : collection, packs ouverts, cartes secrètes, matchs 1v1, séries de connexion, marché… Chaque succès a plusieurs niveaux (Bronze, Argent, Or, Diamant, Légende). Un niveau obtenu est gardé pour toujours et rapporte quelques <b>crédits</b>. Tu retrouves ta progression dans ton profil.</p>';
+        '<h3>Les succès</h3><p>Chaque joueur gagne des <b>succès</b> en jouant : collection, packs ouverts, cartes secrètes, matchs 1v1, séries de connexion, marché… Chaque succès a plusieurs niveaux (Bronze, Argent, Or, Diamant, Légende, et pour certains un niveau Mythique). Un niveau obtenu est gardé pour toujours et rapporte quelques <b>crédits</b>. Tu retrouves ta progression dans ton profil.</p>';
     } },
     actualite: { title: 'L\'actualité du club', html(){
       return '<h3>Ce que tu vois ici</h3><ul>' +
@@ -6021,13 +6035,14 @@
       const rows = await api('/leaderboard');
       const root = document.getElementById('leaderboardEl');
       if (!rows.length) { root.innerHTML = '<div class="empty-state">Personne n\'a encore de collection.</div>'; return; }
-      let html = '<table class="leaderboard"><thead><tr><th></th><th>Pseudo</th><th>Collection</th><th title="Complétion du jeu : toutes les cartes, et celles qui évoluent au niveau 5">Jeu</th><th title="Niveaux de succès validés">Succès</th><th>Crédits</th></tr></thead><tbody>';
+      const showArt = rows.some(r => r.art_total);                    // colonne « Puzzle Art » une fois les cartes Art ouvertes à tous
+      let html = '<table class="leaderboard"><thead><tr><th></th><th>Pseudo</th><th>Collection</th><th title="Complétion du jeu : toutes les cartes (Art comprises), et celles qui évoluent au niveau 5">Jeu</th>' + (showArt ? '<th title="Pièces du puzzle Art : cartes Art différentes possédées">🧩 Art</th>' : '') + '<th title="Niveaux de succès validés">Succès</th><th>Crédits</th></tr></thead><tbody>';
       rows.forEach((r, i) => {
         const mine = r.pseudo === myPseudo, bnr = passItem(r.banner);          // bannière choisie (Pass ou shop) : derrière le nom
         const bnrAttr = bnr ? ' has-banner' + (bnr.style.holo ? ' banner-holo' : '') + '" style="background:' + bnr.style.bg + ';' : '';
         html += '<tr class="' + (mine ? 'me' : '') + '"><td><span class="rank-num">#' + (i+1) + '</span></td>' +
           '<td><div class="lb-name' + bnrAttr + '">' + (bnr ? '<span class="banner-deco" aria-hidden="true">' + bnr.style.emoji.repeat(3) + '</span>' : '') + avatarHTML(r.pseudo, r.avatar, r.frame) + '<span class="lb-who"><button class="pseudo-link' + ncClass(r.name_color) + '" data-pseudo="' + escapeHtml(r.pseudo) + '">' + badgeHTML(r.badge) + escapeHtml(r.pseudo) + (mine ? ' (toi)' : '') + '</button>' + starsHTML(r.stars) + (r.title ? '<small class="lb-title' + titleCls(r.title) + '">' + escapeHtml(r.title) + '</small>' : '') + '</span></div></td>' +
-          '<td>' + r.completion_pct + '%</td><td>' + (r.game_completion_pct != null ? r.game_completion_pct : 0) + '%</td><td title="Niveaux de succès validés">' + (r.achievements || 0) + '/' + (r.achievements_total || 47) + '</td><td>' + r.credits + '</td></tr>';
+          '<td>' + r.completion_pct + '%</td><td>' + (r.game_completion_pct != null ? r.game_completion_pct : 0) + '%</td>' + (showArt ? '<td title="Puzzle Art">' + (r.art_owned || 0) + '/' + (r.art_total || 0) + '</td>' : '') + '<td title="Niveaux de succès validés">' + (r.achievements || 0) + '/' + (r.achievements_total || 47) + '</td><td>' + r.credits + '</td></tr>';
       });
       html += '</tbody></table><p class="duel-hint" style="margin-top:10px;">À égalité de collection, ce sont les succès validés qui départagent (puis les crédits). Pour ajouter ta photo : touche ton pseudo, puis 📷.</p>';
       root.innerHTML = html;
@@ -7613,15 +7628,24 @@
   }
   const scDivOf = elo => { const L = (SC.data && SC.data.duel.divisions) || []; let r = L[0]; L.forEach(d => { if (d.from == null || elo >= d.from) r = d; }); return r; };
 
+  // explication des 6 axes du radar : pour chacun, ce qui compte, ses chiffres et le repère qui vaut 100
+  function scRadarHelp(axes){
+    const fmt = p => scN(Math.round(p.value * 10) / 10) + (p.unit || '');
+    return '<div class="sc-radar-help">' + axes.map(a => '<details><summary><b>' + scE(a.label) + '</b><span class="sc-rh-v">' + a.value + ' / 100</span></summary>' +
+      '<p>' + scE(a.how || '') + '</p>' + (a.parts || []).map(p => '<div class="sc-rh-row"><span>' + scE(p.label) + '</span><span>' + fmt(p) + ' sur ' + scN(p.target) + (p.unit || '') + '</span><b>' + p.score + '</b></div>').join('') +
+      ((a.parts || []).length > 1 ? '<div class="sc-rh-sum">Note = moyenne des ' + a.parts.length + ' critères</div>' : '') + '</details>').join('') +
+      '<p class="sc-note">Chaque critère est noté sur 100 (au-delà du repère, il reste à 100). Le radar compte tout l\'historique : la période choisie en haut ne le change pas.</p></div>';
+  }
   function scOverview(d){
-    const o = d.overview, du = o.duels || {};
+    const o = d.overview, du = (d.duel && d.duel.period) || o.duels || {};
+    const per = SC.scope === 'season' ? ' (saison)' : SC.scope === '30d' ? ' (30 jours)' : '';
     return '<div class="sc-tiles">' + scTile(scN(o.elo) + ' ' + (o.division ? o.division.icon : ''), 'Elo · ' + scE(o.division ? o.division.name : '')) +
-      scTile(scN(du.played), 'matchs 1v1') + scTile(du.win_rate != null ? du.win_rate + ' %' : '—', 'de victoires') +
+      scTile(scN(du.played), 'matchs 1v1' + per) + scTile(du.win_rate != null ? du.win_rate + ' %' : '—', 'de victoires' + per) +
       scTile(o.completion_pct + ' %', 'de la collection') + scTile(o.game_completion_pct + ' %', 'du jeu complété') + scTile(scN(o.packs_opened), 'packs ouverts') +
       scTile(o.badges + ' / ' + o.badges_total, 'niveaux de succès') + scTile(scN(o.best_streak), 'jours de connexion (record)') +
       scTile(o.days != null ? scN(o.days) : '—', 'jours depuis l\'inscription') + '</div>' +
-      '<div class="sc-grid2">' + scCard('🕸️ Profil de joueur', scRadar(o.radar), 'Chaque axe est noté sur 100') +
-      scCard('⚔️ Bilan 1v1', scDonut([{ label: 'Victoires', value: du.won || 0, color: SC_RES.V }, { label: 'Nuls', value: du.drawn || 0, color: SC_RES.N }, { label: 'Défaites', value: du.lost || 0, color: SC_RES.D }], scN(du.played || 0), 'matchs')) + '</div>';
+      '<div class="sc-grid2">' + scCard('🕸️ Profil de joueur', scRadar(o.radar) + scRadarHelp(o.radar), 'Chaque axe est noté sur 100 : touche un nom pour voir comment il est calculé') +
+      scCard('⚔️ Bilan 1v1' + per, scDonut([{ label: 'Victoires', value: du.won || 0, color: SC_RES.V }, { label: 'Nuls', value: du.drawn || 0, color: SC_RES.N }, { label: 'Défaites', value: du.lost || 0, color: SC_RES.D }], scN(du.played || 0), 'matchs')) + '</div>';
   }
   function scDuel(d){
     const du = d.duel, bands = du.divisions.map((v, i) => ({ from: v.from, to: du.divisions[i + 1] ? du.divisions[i + 1].from : null, color: SC_DIV[v.id] || '#888', label: v.icon + ' ' + v.name }));
@@ -8010,5 +8034,61 @@
 })();
 </script>
 <div class="bonus-reveal" id="bonusReveal" hidden></div>
+<script>
+// Neige de décembre (11/12/2026, demandé par Théo) : des flocons tombent sur le fond rose, DERRIÈRE le contenu du site (canvas fixe sous #app),
+// et une petite couche de neige irrégulière est posée en bas de l'écran (sans bloquer les clics). Seulement en décembre (heure de Paris).
+// Avec « réduire les animations » : la couche de neige seulement, pas de flocons qui tombent. Rien ne tourne quand l'onglet est caché.
+(function(){
+  let month;
+  try { month = Number(new Date().toLocaleString('en-US', { timeZone: 'Europe/Paris', month: 'numeric' })); } catch (e) { month = new Date().getMonth() + 1; }
+  if (month !== 12) return;
+  const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // la couche de neige : un bord du haut irrégulier, tiré une fois (bosses de tailles différentes)
+  const bank = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  bank.setAttribute('class', 'snow-bank'); bank.setAttribute('viewBox', '0 0 1000 40'); bank.setAttribute('preserveAspectRatio', 'none'); bank.setAttribute('aria-hidden', 'true');
+  let x = 0, d = 'M0 40 L0 ' + (22 + Math.random() * 8).toFixed(1);
+  while (x < 1000) {
+    const w = 25 + Math.random() * 70, top = 6 + Math.random() * 18, nx = Math.min(1000, x + w);
+    d += ' Q' + (x + w / 2).toFixed(1) + ' ' + top.toFixed(1) + ' ' + nx.toFixed(1) + ' ' + (18 + Math.random() * 12).toFixed(1);
+    x = nx;
+  }
+  d += ' L1000 40 Z';
+  bank.innerHTML = '<defs><linearGradient id="snowBankG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#EEF2FF"/></linearGradient></defs>' +
+    '<path d="' + d + '" fill="url(#snowBankG)"/><path d="' + d.replace(/ L1000 40 Z$/, '') + '" fill="none" stroke="#DDE4FA" stroke-width="1.2" vector-effect="non-scaling-stroke"/>';
+  document.body.appendChild(bank);
+  if (reduce) return;
+  // les flocons
+  const cv = document.createElement('canvas'); cv.className = 'snow-fx'; cv.setAttribute('aria-hidden', 'true');
+  document.body.insertBefore(cv, document.body.firstChild);
+  const ctx = cv.getContext('2d'); let W = 0, H = 0, flakes = [], last = 0;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  function size(){
+    W = window.innerWidth; H = window.innerHeight;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const want = Math.min(220, Math.round(W * H / 6000));
+    while (flakes.length < want) flakes.push(flake(true));
+    flakes.length = want;
+  }
+  function flake(anywhere){
+    const r = 1.8 + Math.random() * Math.random() * 4.2;                   // beaucoup de petits flocons, quelques gros
+    return { x: Math.random() * W, y: anywhere ? Math.random() * H : -6, r, vy: 18 + r * 14 + Math.random() * 10, sway: 8 + Math.random() * 22, ph: Math.random() * 6.28, sp: .4 + Math.random() * .9, a: .8 + Math.random() * .2 };
+  }
+  function frame(t){
+    if (document.hidden) { last = 0; requestAnimationFrame(frame); return; }
+    const dt = last ? Math.min(.05, (t - last) / 1000) : 0; last = t;
+    ctx.clearRect(0, 0, W, H);
+    ctx.shadowColor = 'rgba(110,40,150,.45)'; ctx.shadowBlur = 3;          // (un léger halo violet : le blanc se voit sur le rose clair)
+    for (const f of flakes) {
+      f.y += f.vy * dt; f.ph += f.sp * dt;
+      const fx = f.x + Math.sin(f.ph) * f.sway;
+      if (f.y - f.r > H) Object.assign(f, flake(false));
+      ctx.beginPath(); ctx.arc(fx, f.y, f.r, 0, 6.2832);
+      ctx.fillStyle = 'rgba(255,255,255,' + f.a.toFixed(2) + ')'; ctx.fill();
+    }
+    requestAnimationFrame(frame);
+  }
+  size(); window.addEventListener('resize', size); requestAnimationFrame(frame);
+})();
+</script>
 </body>
 </html>
