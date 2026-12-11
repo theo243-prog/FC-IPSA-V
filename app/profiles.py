@@ -30,47 +30,61 @@ LEVEL_NAMES = {
     4: ["Bronze", "Argent", "Or", "Diamant"],
     5: ["Bronze", "Argent", "Or", "Diamant", "Légende"],
 }
-LEVEL_REWARD = {"Bronze": 5, "Argent": 10, "Or": 20, "Diamant": 35, "Légende": 60}     # crédits offerts à l'obtention du niveau (novembre 2026, avant 3 / 5 / 10 / 25 / 50)
+LEVEL_REWARD = {"Bronze": 5, "Argent": 10, "Or": 20, "Diamant": 35, "Légende": 60, "Mythique": 100}     # crédits offerts à l'obtention du niveau (novembre 2026, avant 3 / 5 / 10 / 25 / 50)
+# « Mythique » (11/12/2026, branche stats-art-succes-neige, demandé par Théo) : un niveau AU-DELÀ du dernier, ajouté aux succès que beaucoup
+# avaient finis (6e niveau des succès à 5 niveaux, 3e des succès à 2 niveaux, voir « names »). Les noms des niveaux déjà gagnés ne changent jamais.
 
 # Une ligne par succès : identifiant, titre, icône, explication, mesure, unité, objectifs de chaque niveau.
 # « master_at » : le niveau qui donne le titre « maître » (cosmetics.MASTER_TITLES) quand un succès a reçu un niveau de plus après coup
 # (novembre 2026) : le titre reste à l'ancien dernier niveau, personne ne perd un titre déjà équipé. Sans « master_at » : le dernier niveau.
 # Ne jamais retirer un niveau ni changer l'ordre : les niveaux gagnés sont enregistrés par numéro (user_badges).
+# Décembre 2026 (branche stats-art-succes-neige) : paliers AJOUTÉS À LA FIN de succès déjà très complétés (jamais de rééquilibrage) ;
+# « names » : noms des niveaux d'un succès qui ne suivent pas LEVEL_NAMES (un succès à 2 niveaux Or / Légende garde ses noms et reçoit
+# « Mythique ») ; « base_at » : le niveau du titre de base quand il ne suit pas la règle (cosmetics._title_catalog), pour ne retirer aucun titre.
 LADDERS = [
     {"id": "collection", "title": "Collectionneur", "icon": "📚", "metric": "collection", "unit": "% de la collection", "desc": "Possède une part de toutes les cartes du jeu.", "goals": [10, 25, 50, 75, 100]},
-    {"id": "packs", "title": "Ouvreur de packs", "icon": "📦", "metric": "packs", "unit": "packs ouverts", "desc": "Ouvre des packs.", "goals": [10, 50, 150, 500, 1500], "master_at": 4},
-    {"id": "secretes", "title": "Chasseur de secrètes", "icon": "🔮", "metric": "secretes", "unit": "cartes secrètes", "desc": "Débloque des cartes secrètes.", "goals": [1, 5, 10, 20]},
-    {"id": "epiques", "title": "Amateur d'épiques", "icon": "💜", "metric": "epiques", "unit": "cartes épiques", "desc": "Possède des cartes épiques différentes.", "goals": [1, 5, 10]},
-    {"id": "legendaires", "title": "Légendes", "icon": "👑", "metric": "legendaires", "unit": "cartes légendaires", "desc": "Possède des cartes légendaires différentes.", "goals": [1, 3]},
-    {"id": "editions", "title": "Éditions limitées", "icon": "🎃", "metric": "editions", "unit": "cartes d'édition", "desc": "Possède des cartes d'éditions limitées (Halloween, Noël…).", "goals": [1, 5]},
-    {"id": "series", "title": "Séries complètes", "icon": "🧩", "metric": "series", "unit": "raretés complètes", "desc": "Possède TOUTES les cartes d'une rareté.", "goals": [1, 3, 5]},
-    {"id": "variete", "title": "Éventail de raretés", "icon": "🌈", "metric": "variete", "unit": "raretés possédées", "desc": "Possède au moins une carte de plusieurs raretés différentes.", "goals": [3, 5, 7]},
-    {"id": "matchs", "title": "Joueur 1v1", "icon": "⚽", "metric": "duel_played", "unit": "matchs 1v1 joués", "desc": "Joue des matchs 1v1.", "goals": [1, 10, 50, 150, 500], "master_at": 4},
-    {"id": "victoires", "title": "Vainqueur", "icon": "🏆", "metric": "duel_won", "unit": "victoires en 1v1", "desc": "Gagne des matchs 1v1.", "goals": [1, 10, 30, 100, 300], "master_at": 4},
+    {"id": "packs", "title": "Ouvreur de packs", "icon": "📦", "metric": "packs", "unit": "packs ouverts", "desc": "Ouvre des packs.", "goals": [10, 50, 150, 500, 1500, 3000], "master_at": 4},
+    {"id": "secretes", "title": "Chasseur de secrètes", "icon": "🔮", "metric": "secretes", "unit": "cartes secrètes", "desc": "Débloque des cartes secrètes.", "goals": [1, 5, 10, 20, 30], "master_at": 4},
+    {"id": "epiques", "title": "Amateur d'épiques", "icon": "💜", "metric": "epiques", "unit": "cartes épiques", "desc": "Possède des cartes épiques différentes.", "goals": [1, 5, 10, 15], "master_at": 3},
+    {"id": "legendaires", "title": "Légendes", "icon": "👑", "metric": "legendaires", "unit": "cartes légendaires", "desc": "Possède des cartes légendaires différentes.", "goals": [1, 3, 6], "names": ["Or", "Légende", "Mythique"], "base_at": 1, "master_at": 2},
+    {"id": "editions", "title": "Éditions limitées", "icon": "🎃", "metric": "editions", "unit": "cartes d'édition", "desc": "Possède des cartes d'éditions limitées (Halloween, Noël…).", "goals": [1, 5, 15], "names": ["Or", "Légende", "Mythique"], "base_at": 1, "master_at": 2},
+    {"id": "series", "title": "Séries complètes", "icon": "🧩", "metric": "series", "unit": "raretés complètes", "desc": "Possède TOUTES les cartes d'une rareté.", "goals": [1, 3, 5, 7], "master_at": 3},
+    {"id": "variete", "title": "Éventail de raretés", "icon": "🌈", "metric": "variete", "unit": "raretés possédées", "desc": "Possède au moins une carte de plusieurs raretés différentes.", "goals": [3, 5, 7, 9, 11], "master_at": 3},
+    {"id": "matchs", "title": "Joueur 1v1", "icon": "⚽", "metric": "duel_played", "unit": "matchs 1v1 joués", "desc": "Joue des matchs 1v1.", "goals": [1, 10, 50, 150, 500, 1000], "master_at": 4},
+    {"id": "victoires", "title": "Vainqueur", "icon": "🏆", "metric": "duel_won", "unit": "victoires en 1v1", "desc": "Gagne des matchs 1v1.", "goals": [1, 10, 30, 100, 300, 600], "master_at": 4},
     {"id": "serie", "title": "Assidu", "icon": "🔥", "metric": "best_streak", "unit": "jours d'affilée", "desc": "Récupère ta récompense de connexion plusieurs jours de suite.", "goals": [3, 7, 14, 30, 60], "master_at": 4},
     {"id": "missions", "title": "Missionnaire", "icon": "🎯", "metric": "bonus_days", "unit": "journées complètes", "desc": "Termine et récupère les 3 missions du jour (bonus).", "goals": [1, 7, 30]},
-    {"id": "marche", "title": "Commerçant", "icon": "🛒", "metric": "market", "unit": "opérations au marché", "desc": "Achète ou mets en vente des cartes au marché.", "goals": [1, 10, 30]},
-    {"id": "doublons", "title": "Recycleur", "icon": "♻️", "metric": "sell_dupes", "unit": "doublons vendus", "desc": "Revends des doublons.", "goals": [10, 50, 200, 1000], "master_at": 3},
+    {"id": "marche", "title": "Commerçant", "icon": "🛒", "metric": "market", "unit": "opérations au marché", "desc": "Achète ou mets en vente des cartes au marché.", "goals": [1, 10, 30, 75, 150], "master_at": 3},
+    {"id": "doublons", "title": "Recycleur", "icon": "♻️", "metric": "sell_dupes", "unit": "doublons vendus", "desc": "Revends des doublons.", "goals": [10, 50, 200, 1000, 3000], "master_at": 3},
     # --- novembre 2026 : de quoi jouer à court, moyen et long terme ---
     {"id": "evolution", "title": "Évolution", "icon": "⬆️", "metric": "level_sum", "unit": "niveaux sur tes cartes", "desc": "Fais évoluer tes cartes (total des niveaux de tes cartes évoluées).", "goals": [1, 10, 30, 75, 150]},
     {"id": "niveau_max", "title": "Au sommet", "icon": "🌟", "metric": "max_level_cards", "unit": "cartes au niveau 5", "desc": "Monte des cartes au niveau maximal (5).", "goals": [1, 5, 20, 50]},
-    {"id": "pronos", "title": "Pronostiqueur", "icon": "📊", "metric": "pronos", "unit": "pronostics", "desc": "Pronostique le score des vrais matchs du club.", "goals": [1, 3, 5]},
+    {"id": "pronos", "title": "Pronostiqueur", "icon": "📊", "metric": "pronos", "unit": "pronostics", "desc": "Pronostique le score des vrais matchs du club.", "goals": [1, 3, 5, 10], "master_at": 3},
     {"id": "scores_exacts", "title": "Devin", "icon": "🧿", "metric": "exact", "unit": "scores exacts", "desc": "Trouve le score exact d'un vrai match du club.", "goals": [1, 2, 3]},
     {"id": "minijeu", "title": "Mini-jeu", "icon": "🎮", "metric": "minigame_days", "unit": "jours de mini-jeu", "desc": "Joue au mini-jeu du jour (quiz ou tirs au but).", "goals": [1, 10, 50, 150]},
     {"id": "electeur", "title": "Électeur", "icon": "🗳️", "metric": "motm_votes", "unit": "votes", "desc": "Vote pour l'homme du match après un match officiel.", "goals": [1, 3, 5]},
     {"id": "club", "title": "Tombeur du club", "icon": "🏟️", "metric": "club_wins", "unit": "victoires contre le club", "desc": "Bats l'équipe du club (défi du club, tous niveaux).", "goals": [5, 25, 100, 300]},
-    {"id": "club_difficile", "title": "Club Difficile", "icon": "🔴", "metric": "club_hard", "unit": "victoires en Difficile", "desc": "Bats l'équipe du club au niveau Difficile.", "goals": [1, 10, 30]},
+    {"id": "club_difficile", "title": "Club Difficile", "icon": "🔴", "metric": "club_hard", "unit": "victoires en Difficile", "desc": "Bats l'équipe du club au niveau Difficile.", "goals": [1, 10, 30, 75, 150], "master_at": 3},
     {"id": "encheres", "title": "Enchérisseur", "icon": "🔨", "metric": "auctions_won", "unit": "enchères gagnées", "desc": "Remporte des enchères (joueurs ou club).", "goals": [1, 5, 20]},
     {"id": "echanges", "title": "Échangeur", "icon": "🤝", "metric": "swaps", "unit": "échanges", "desc": "Échange des cartes avec d'autres joueurs.", "goals": [1, 10, 30]},
     {"id": "tournoi", "title": "Tournoi", "icon": "🎖️", "metric": "tourney_wins", "unit": "matchs de tournoi gagnés", "desc": "Gagne des matchs au tournoi du mois.", "goals": [1, 5, 15, 30]},
-    {"id": "stars", "title": "Stars", "icon": "⭐", "metric": "speciales", "unit": "cartes spéciales", "desc": "Possède des cartes spéciales différentes (les stars du 1v1).", "goals": [1, 5, 15]},
+    {"id": "stars", "title": "Stars", "icon": "⭐", "metric": "speciales", "unit": "cartes spéciales", "desc": "Possède des cartes spéciales différentes (les stars du 1v1).", "goals": [1, 5, 15, 25], "master_at": 3},
     {"id": "completion", "title": "Complétion du jeu", "icon": "💯", "metric": "game_completion", "unit": "% du jeu", "desc": "Toutes les cartes, et celles qui évoluent au niveau 5.", "goals": [10, 25, 50, 75, 100]},
     {"id": "pass", "title": "Pass terminés", "icon": "🎫", "metric": "pass_completed", "unit": "Pass terminés", "desc": "Atteins le niveau 30 du Pass de saison.", "goals": [1, 3, 5]},
     {"id": "podiums", "title": "Podiums de saison", "icon": "🥇", "metric": "podiums", "unit": "podiums", "desc": "Finis dans les 3 premiers d'une saison 1v1.", "goals": [1, 3, 5]},
-    {"id": "numerotees", "title": "Pièces uniques", "icon": "🔢", "metric": "numbered", "unit": "cartes numérotées", "desc": "Possède des cartes numérotées à tirage limité (Édition Noire…).", "goals": [1, 3, 10]},
+    {"id": "numerotees", "title": "Pièces uniques", "icon": "🔢", "metric": "numbered", "unit": "cartes numérotées", "desc": "Possède des cartes numérotées à tirage limité (Édition Noire…).", "goals": [1, 3, 10, 20], "master_at": 3},
     # --- décembre 2026 : le Loup (module loup, branche loup-buzz) ---
-    {"id": "meute", "title": "Meute", "icon": "🐺", "metric": "loup_matches", "unit": "matchs avec un Loup", "desc": "Joue des matchs avec un Loup (1v1, défi du club, tournoi).", "goals": [10, 50, 150, 400]},
+    {"id": "meute", "title": "Meute", "icon": "🐺", "metric": "loup_matches", "unit": "matchs avec un Loup", "desc": "Joue des matchs avec un Loup (1v1, défi du club, tournoi).", "goals": [10, 50, 150, 400, 1000], "master_at": 4},
     {"id": "hurleur", "title": "Hurleur", "icon": "🌕", "metric": "loup_howls", "unit": "hurlements", "desc": "Fais hurler ton Loup après un match (plus souvent les nuits de pleine lune).", "goals": [1, 5, 15]},
+    # --- 11/12/2026 (branche stats-art-succes-neige, demandé par Théo) : 8 nouveaux succès, qui comptent le passé ---
+    {"id": "art", "title": "Galeriste", "icon": "🎨", "metric": "art_cards", "unit": "cartes Art", "desc": "Possède des cartes Art différentes (les pièces de ton puzzle Art).", "goals": [1, 5, 10, 20]},
+    {"id": "gratteur", "title": "Gratteur", "icon": "🎟️", "metric": "scratched", "unit": "tickets grattés", "desc": "Gratte les tickets gagnés après tes matchs 1v1.", "goals": [5, 25, 100, 250]},
+    {"id": "avent", "title": "Calendrier de l'avent", "icon": "🎄", "metric": "advent_days", "unit": "cases ouvertes", "desc": "Ouvre les cases du calendrier de l'avent.", "goals": [5, 12, 25]},
+    {"id": "pieces", "title": "Chasseur de pièces", "icon": "🪙", "metric": "coins_found", "unit": "pièces trouvées", "desc": "Trouve la pièce cachée du jour avant tout le monde.", "goals": [1, 3, 10]},
+    {"id": "drafteur", "title": "Drafteur", "icon": "🎲", "metric": "draft_played", "unit": "parties de draft", "desc": "Joue des parties de draft.", "goals": [1, 10, 30, 75]},
+    {"id": "bavard", "title": "Bavard", "icon": "💬", "metric": "chat_messages", "unit": "messages", "desc": "Écris des messages dans le chat.", "goals": [5, 25, 100]},
+    {"id": "parrain", "title": "Parrain", "icon": "🤝", "metric": "referrals", "unit": "filleuls", "desc": "Fais venir des amis avec ton code de parrainage.", "goals": [1, 3]},
+    {"id": "grimpeur", "title": "Grimpeur", "icon": "🧗", "metric": "divisions_up", "unit": "divisions gagnées", "desc": "Monte de division en 1v1, à partir de l'Or (chaque division compte une fois par saison).", "goals": [1, 5, 15, 30]},
 ]
 SHOWCASE_MAX = 3
 # Pour la vitrine automatique : les raretés de la plus précieuse à la plus commune.
@@ -203,6 +217,23 @@ def _more_metrics(db, user, owned) -> dict:
         "pass_completed": safe(lambda: db.query(battlepass.PassProgress).filter(battlepass.PassProgress.user_id == user.id, battlepass.PassProgress.completed == 1).count()),
         "podiums": safe(lambda: db.query(seasons.SeasonResult).filter(seasons.SeasonResult.user_id == user.id).count()),
         "numbered": safe(lambda: db.query(OwnedCard).join(Card, Card.id == OwnedCard.card_id).filter(OwnedCard.user_id == user.id, OwnedCard.quantity > 0, Card.tier == Tier.numerotee).count()),
+        **_december_metrics(db, user, safe),
+    }
+
+
+def _december_metrics(db, user, safe) -> dict:
+    """Mesures des succès du 11/12/2026 (Galeriste, Gratteur, Calendrier de l'avent, Chasseur de pièces, Drafteur, Bavard, Parrain,
+    Grimpeur), lues dans les tables des modules : elles comptent ce qui a été fait avant."""
+    from . import art_cards, scratch, advent, hidden_coin, draft, referral, divisions
+    return {
+        "art_cards": safe(lambda: art_cards.owned_counts(db, [user.id])[0].get(user.id, 0) if art_cards.allowed(db, user) else 0),
+        "scratched": safe(lambda: db.query(scratch.ScratchTicket).filter(scratch.ScratchTicket.user_id == user.id, scratch.ScratchTicket.scratched_at.isnot(None)).count()),
+        "advent_days": safe(lambda: db.query(advent.AdventClaim).filter(advent.AdventClaim.user_id == user.id).count()),
+        "coins_found": safe(lambda: db.query(hidden_coin.HiddenCoin).filter(hidden_coin.HiddenCoin.found_by == user.id).count()),
+        "draft_played": safe(lambda: db.query(func.sum(draft.DraftRating.played)).filter(draft.DraftRating.user_id == user.id).scalar()),
+        "chat_messages": _counter(db, user.id, "chat_messages"),
+        "referrals": safe(lambda: db.query(referral.Referral).filter(referral.Referral.referrer_id == user.id).count()),
+        "divisions_up": safe(lambda: db.query(divisions.DivisionReached).filter(divisions.DivisionReached.user_id == user.id, divisions.DivisionReached.division.in_(divisions.IDS[divisions.RANK["or"]:])).count()),
     }
 
 
@@ -211,8 +242,16 @@ def total_levels() -> int:
     return sum(len(l["goals"]) for l in LADDERS)
 
 
+def level_names(ladder: dict) -> list:
+    """Les noms des niveaux d'un succès : « names » s'il en a, sinon LEVEL_NAMES, et « Mythique » au-delà du 5e niveau."""
+    if ladder.get("names"):
+        return list(ladder["names"])
+    n = len(ladder["goals"])
+    return LEVEL_NAMES[n] if n in LEVEL_NAMES else LEVEL_NAMES[5] + ["Mythique"] * (n - 5)
+
+
 def _levels(ladder: dict) -> list:
-    names = LEVEL_NAMES[len(ladder["goals"])]
+    names = level_names(ladder)
     return [{"n": i + 1, "name": names[i], "goal": g, "reward": LEVEL_REWARD[names[i]]} for i, g in enumerate(ladder["goals"])]
 
 
@@ -336,6 +375,10 @@ def profile_out(db, user, rank=None) -> dict:
     owned_cards = sum(owned.values())
     upcoming = {k for k in game_logic.EDITION_TIERS if game_logic.edition_status(db, k) == "upcoming"}
     tiers = [{"tier": t, "owned": owned.get(t, 0), "total": total[t]} for t in TIER_VALUE_ORDER[::-1] if t in total and (t not in upcoming or owned.get(t, 0) > 0)]
+    art = _art_tier(db, user)                           # cartes Art (11/12/2026) : une rareté visible sur le profil, hors du % de collection
+    if art:
+        at = next((i + 1 for i, x in enumerate(tiers) if x["tier"] == "legendaire"), len(tiers))
+        tiers.insert(at, art)
     levels = badges_out(db, user, award=False)         # consulter le profil de quelqu'un ne lui attribue rien
     earned_levels = sum(b["level"] for b in levels)
     all_levels = sum(len(b["levels"]) for b in levels)
@@ -349,6 +392,18 @@ def profile_out(db, user, rank=None) -> dict:
         "badges": {"earned": earned_levels, "total": all_levels, "top": top},
         "secrets": _secrets_count(db, user),            # succès secrets : seulement le nombre trouvé (None sans accès pendant l'essai)
     }
+
+
+def _art_tier(db, user):
+    """{tier: "art", owned, total} une fois les cartes Art ouvertes à tous (None sinon, ou sans carte Art dans le tirage)."""
+    try:
+        from . import art_cards
+        if not art_cards.allowed(db):
+            return None
+        have, total = art_cards.owned_counts(db, [user.id])
+        return {"tier": "art", "owned": have.get(user.id, 0), "total": total, "outside_pct": True} if total else None
+    except Exception:
+        return None
 
 
 def _secrets_count(db, user):

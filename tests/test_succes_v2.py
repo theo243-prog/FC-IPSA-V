@@ -19,12 +19,12 @@ L = {l["id"]: l for l in P.LADDERS}
 print("1) LA LISTE DES SUCCÈS")
 new_ids = ["evolution", "niveau_max", "pronos", "scores_exacts", "minijeu", "electeur", "club", "club_difficile", "encheres", "echanges", "tournoi",
            "stars", "completion", "pass", "podiums", "numerotees"]
-ok(all(i in L for i in new_ids) and len(P.LADDERS) == 32, "16 nouveaux succès (30, puis 32 avec ceux du Loup en décembre 2026)")
-ok(P.total_levels() == 115, "115 niveaux au total (47 avant, 108 en novembre 2026)")
-ok(max(L["pronos"]["goals"]) == 5 and max(L["electeur"]["goals"]) == 5 and max(L["pass"]["goals"]) == 5 and max(L["podiums"]["goals"]) == 5, "pronostics, votes, Pass terminés et podiums : palier maximal 5")
-ok(L["packs"]["goals"] == [10, 50, 150, 500, 1500] and L["packs"]["master_at"] == 4 and L["doublons"]["goals"] == [10, 50, 200, 1000] and L["doublons"]["master_at"] == 3,
+ok(all(i in L for i in new_ids) and len(P.LADDERS) == 40, "16 nouveaux succès (30, puis 32 avec ceux du Loup, 40 le 11/12/2026)")
+ok(P.total_levels() == 161, "161 niveaux au total (47 avant, 108 en novembre 2026, 115 puis 161 en décembre)")
+ok(max(L["pronos"]["goals"]) == 10 and max(L["electeur"]["goals"]) == 5 and max(L["pass"]["goals"]) == 5 and max(L["podiums"]["goals"]) == 5, "votes, Pass terminés et podiums : palier maximal 5 (pronostics : 10 depuis le 11/12/2026)")
+ok(L["packs"]["goals"][:5] == [10, 50, 150, 500, 1500] and L["packs"]["master_at"] == 4 and L["doublons"]["goals"][:4] == [10, 50, 200, 1000] and L["doublons"]["master_at"] == 3,
    "packs et doublons : un niveau de plus, le titre maître reste à l'ancien dernier niveau")
-ok(P.LEVEL_REWARD == {"Bronze": 5, "Argent": 10, "Or": 20, "Diamant": 35, "Légende": 60}, "crédits par niveau : 5 / 10 / 20 / 35 / 60")
+ok(P.LEVEL_REWARD == {"Bronze": 5, "Argent": 10, "Or": 20, "Diamant": 35, "Légende": 60, "Mythique": 100}, "crédits par niveau : 5 / 10 / 20 / 35 / 60 (Mythique 100 depuis le 11/12/2026)")
 titles = {t[0]: t for t in C._title_catalog()}
 ok(all(i + "_max" in titles for i in new_ids) and len({t[1] for t in titles.values()}) == len(titles), "chaque nouveau succès a son titre maître, sans titre en double")
 ok(titles["packs_max"][3]({"levels": {"packs": 4}}) and not titles["packs_max"][3]({"levels": {"packs": 3}}), "le titre « Machine à packs » reste au niveau 4 (Diamant)")

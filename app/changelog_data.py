@@ -8,6 +8,10 @@ Ces textes sont publics : rien d'interne ni de réservé à l'administration.
 """
 
 ENTRIES = [
+    {"id": "2026-12-nouveaux-succes", "date": "2026-12-11", "category": "autre", "title": "🏅 De nouveaux succès !",
+     "text": "8 nouveaux succès (Art, tickets à gratter, calendrier de l'avent, pièce cachée, draft, chat, parrainage, divisions) et de nouveaux paliers pour ceux que beaucoup d'entre vous avaient finis, dont un niveau Mythique. Rien n'est retiré : les niveaux déjà gagnés restent."},
+    {"id": "2026-12-art-completion", "date": "2026-12-11", "category": "cartes", "title": "🎨 Les Art comptent dans la complétion du jeu",
+     "text": "Chaque carte Art compte dans le % du jeu (pas dans le % de collection), et le classement montre ton puzzle Art."},
     {"id": "2026-12-packs-rapides", "date": "2026-12-11", "category": "autre", "title": "⚡ Ouvre tes packs plus vite",
      "text": "Ouvre tous tes packs à la suite en touchant le pack ou avec la barre espace, et tape directement le nombre de packs à acheter au shop."},
     {"id": "2026-12-cartons-suspensions", "date": "2026-12-11", "category": "règles", "title": "🟨🟥 Les cartons comptent !",

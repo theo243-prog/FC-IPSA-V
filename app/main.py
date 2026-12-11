@@ -1058,6 +1058,12 @@ def leaderboard(db: Session = Depends(get_db)):
     cos = cosmetics.display_map(db)                    # titre et cadre choisis par chacun
     pdisp = battlepass.display_map(db)                 # badge, couleur de pseudo, bannière et étoiles du Pass
     game_pct = card_levels.game_completion(db, [u.id for u in users])      # complétion du jeu (cartes + niveaux), affichée à côté de la collection
+    art_have, art_total = ({}, 0)                       # colonne « Puzzle Art » (11/12/2026) : seulement une fois les cartes Art ouvertes à tous
+    try:
+        if art_cards.allowed(db):
+            art_have, art_total = art_cards.owned_counts(db, [u.id for u in users])
+    except Exception:
+        pass
     rows = []
     for u in users:
         owned_count = (
@@ -1067,7 +1073,7 @@ def leaderboard(db: Session = Depends(get_db)):
         )
         completion = round(100 * owned_count / total_cards, 1) if total_cards else 0.0
         rows.append({"pseudo": u.pseudo, "completion_pct": completion, "game_completion_pct": game_pct.get(u.id, 0.0), "achievements": achieved.get(u.id, 0), "achievements_total": total_levels, "avatar": avatar_stamps.get(u.id), "title": cos.get(u.id, (None, None))[0], "frame": cos.get(u.id, (None, None))[1], "badge": pdisp.get(u.id, {}).get("badge"), "name_color": pdisp.get(u.id, {}).get("name_color"), "banner": pdisp.get(u.id, {}).get("banner"), "stars": pdisp.get(u.id, {}).get("stars", 0),
-                     "credits": u.credits + reserved.get(u.id, 0)})
+                     "credits": u.credits + reserved.get(u.id, 0), "art_owned": art_have.get(u.id, 0) if art_total else None, "art_total": art_total or None})
     rows.sort(key=lambda r: (-r["completion_pct"], -r["achievements"], -r["credits"]))      # à égalité de collection, les succès départagent (puis les crédits)
     return rows
 

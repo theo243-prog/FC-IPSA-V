@@ -121,6 +121,12 @@ def game_completion(db: Session, user_ids=None) -> dict:
     """{utilisateur: complétion du jeu en %, à 0,1 près} pour les joueurs donnés (tous si None), en quelques requêtes."""
     cards = (db.query(Card).join(Player, Player.id == Card.player_id).options(contains_eager(Card.player))        # (le joueur de chaque carte vient avec : pas une requête par carte)
              .filter(Card.tier.notin_(game_logic.hidden_collection_tiers(db))).all())
+    try:                                                    # cartes Art (11/12/2026, demandé par Théo) : hors du % de collection, mais DANS la complétion du jeu
+        from . import art_cards                             # (1 point chacune, celles du tirage, une fois la fonction ouverte à tous)
+        if art_cards.allowed(db):
+            cards += art_cards.pool(db)
+    except Exception:
+        pass
     evolvable = {c.id for c in cards if game_logic.card_kind(c.player) == "joueur" and group_of(c) is not None}
     ids = {c.id for c in cards}
     if not ids:

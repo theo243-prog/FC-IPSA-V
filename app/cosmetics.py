@@ -34,6 +34,9 @@ MASTER_TITLES = {
     "podiums": "Habitué du podium", "numerotees": "Pièce de musée",
     # le Loup (décembre 2026)
     "meute": "Chef de meute", "hurleur": "Enfant de la lune",
+    # succès du 11/12/2026 (branche stats-art-succes-neige)
+    "art": "Conservateur du musée", "gratteur": "Roi du grattage", "avent": "Lutin en chef", "pieces": "Chercheur d'or",
+    "drafteur": "Maître du draft", "bavard": "Moulin à paroles", "parrain": "Grand parrain", "grimpeur": "Alpiniste",
 }
 BASE_TITLES = {"packs": "Ouvreur de packs", "legendaires": "Légendaire", "matchs": "Joueur 1v1", "serie": "Assidu",
                "pronos": "Parieur", "club": "Adversaire du club", "club_difficile": "Téméraire", "pass": "Abonné", "podiums": "Médaillé", "completion": "Complétiste",
@@ -66,8 +69,8 @@ def _title_catalog():
     """Tous les titres qui existent : [(id, nom, explication, test de déblocage)]. Le test reçoit (niveaux par succès, a gagné une saison, a un podium, nb pronos réglés, nb scores exacts)."""
     out = []
     for lad in profiles.LADDERS:
-        n = len(lad["goals"]); base_lv = min(2, n - 1) if n > 1 else 1
-        names = profiles.LEVEL_NAMES[n]
+        n = len(lad["goals"]); base_lv = lad.get("base_at") or (min(2, n - 1) if n > 1 else 1)      # (« base_at » : un succès à 2 niveaux qui en a reçu un 3e garde son titre de base au niveau 1)
+        names = profiles.level_names(lad)
         out.append((lad["id"], BASE_TITLES.get(lad["id"], lad["title"]), "Succès « %s » : niveau %s" % (lad["title"], names[base_lv - 1]), (lambda lid, lv: lambda c: c["levels"].get(lid, 0) >= lv)(lad["id"], base_lv)))
         top = lad.get("master_at", n)               # (un succès qui a reçu un niveau de plus garde son titre maître à l'ancien dernier niveau)
         out.append((lad["id"] + "_max", MASTER_TITLES[lad["id"]], "Succès « %s » : niveau %s%s" % (lad["title"], names[top - 1], " (le dernier)" if top == n else ""), (lambda lid, lv: lambda c: c["levels"].get(lid, 0) >= lv)(lad["id"], top)))

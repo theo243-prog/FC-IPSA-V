@@ -31,7 +31,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import Column, DateTime, Integer, String
+from sqlalchemy import Column, DateTime, Integer, String, func
 from sqlalchemy.orm import Session
 
 from .database import Base, get_db
@@ -116,6 +116,17 @@ def sync(db: Session) -> int:
 def pool(db: Session) -> list:
     """Les cartes Art qu'on peut tirer : celles dont l'image existe."""
     return [c for c in db.query(Card).filter(Card.tier == Tier.art).all() if has_image(c.player)]
+
+
+def owned_counts(db: Session, user_ids=None) -> tuple:
+    """({utilisateur: cartes Art du tirage possédées}, nombre de cartes Art du tirage) : colonne « Puzzle Art » du classement, profil, succès."""
+    ids = [c.id for c in pool(db)]
+    if not ids:
+        return {}, 0
+    q = db.query(OwnedCard.user_id, func.count(OwnedCard.card_id)).filter(OwnedCard.quantity > 0, OwnedCard.card_id.in_(ids))
+    if user_ids is not None:
+        q = q.filter(OwnedCard.user_id.in_(list(user_ids)))
+    return {u: n for u, n in q.group_by(OwnedCard.user_id).all()}, len(ids)
 
 
 def drawer(db: Session, user) -> Optional[callable]:
