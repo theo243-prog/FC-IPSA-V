@@ -8,6 +8,8 @@ Ces textes sont publics : rien d'interne ni de réservé à l'administration.
 """
 
 ENTRIES = [
+    {"id": "2026-12-packs-rapides", "date": "2026-12-11", "category": "autre", "title": "⚡ Ouvre tes packs plus vite",
+     "text": "Ouvre tous tes packs à la suite en touchant le pack ou avec la barre espace, et tape directement le nombre de packs à acheter au shop."},
     {"id": "2026-12-cartons-suspensions", "date": "2026-12-11", "category": "règles", "title": "🟨🟥 Les cartons comptent !",
      "text": "Quand un joueur du club prend un carton dans un vrai match, toutes ses cartes sont suspendues en match 1v1 : 1 jour pour un jaune, 3 jours pour un rouge, à partir de l'enregistrement du match sur le site. Elles restent utilisables au tournoi et au défi du club. Un défi déjà publié avec une carte suspendue est annulé et ta mise remboursée."},
     {"id": "2026-12-epique-passes", "date": "2026-12-10", "category": "cartes", "title": "🎯 Les passes décisives comptent !",
