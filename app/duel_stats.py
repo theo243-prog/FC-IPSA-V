@@ -28,12 +28,14 @@ def _result(mine: int, theirs: int) -> str:
     return "V" if mine > theirs else ("D" if mine < theirs else "N")
 
 
-def stats_for(db: Session, user: User, scope: str = "all") -> dict:
+def stats_for(db: Session, user: User, scope: str = "all", since=None) -> dict:
     q = db.query(Duel).filter(or_(Duel.challenger_id == user.id, Duel.defender_id == user.id))
     key = None
     if scope == "month":
         key = seasons.current_key(); start, end = seasons.bounds(key)
         q = q.filter(Duel.created_at >= start, Duel.created_at < end)
+    if since is not None:                                       # (centre de stats : une période choisie, ex. 30 derniers jours)
+        q = q.filter(Duel.created_at >= since)
     duels = q.order_by(Duel.created_at, Duel.id).all()
     tot = {"played": 0, "wins": 0, "draws": 0, "losses": 0, "goals_for": 0, "goals_against": 0}
     opp, cards, scorers, assists, forms, tacts = {}, {}, {}, {}, {}, {}
