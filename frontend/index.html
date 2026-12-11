@@ -972,7 +972,9 @@
   .qty-step{display:flex;align-items:center;border:1px solid var(--border);border-radius:8px;overflow:hidden;}
   .qty-btn{background:var(--input-bg);color:var(--text);border:0;width:30px;height:28px;font-size:16px;font-weight:700;cursor:pointer;}
   .qty-btn:disabled{opacity:.35;cursor:default;}
-  .qty-val{min-width:28px;text-align:center;font-weight:700;font-size:13px;}
+  .qty-val{width:40px;min-width:28px;text-align:center;font-weight:700;font-size:13px;background:transparent;color:var(--text);border:0;border-left:1px solid var(--border);border-right:1px solid var(--border);height:28px;padding:0;font-family:inherit;-moz-appearance:textfield;appearance:textfield;}
+  .qty-val::-webkit-outer-spin-button,.qty-val::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
+  .qty-val:focus{outline:2px solid var(--accent, #7c5cff);outline-offset:-2px;}
   @media (min-width:1000px){#playerPacksEl,#shopItemsEl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px;} #playerPacksEl>:not(.shop-item),#shopItemsEl>:not(.shop-item){grid-column:1 / -1;}}      /* grand écran : les offres du shop sur 2 colonnes */
   .pp-head{font-weight:800;font-size:16px;margin:4px 0 4px;} .pp-sub{font-size:12.5px;color:var(--text-muted);margin:0 0 10px;}
   .shop-item.pp-premium{border-left-color:#C9A227;} .pp-tier{display:inline-block;font-size:11px;font-weight:800;padding:1px 7px;border-radius:9px;background:var(--bg);border:1px solid var(--border);margin-left:6px;vertical-align:1px;}
@@ -1338,7 +1340,7 @@
   .mys-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;}
   .mys-table td{padding:4px 6px;font-size:13px;}
   /* Centre de stats du profil (graphes SVG dessinés par le site) */
-  .susp-badge{position:absolute;left:4px;bottom:4px;z-index:6;font-size:10px;font-weight:700;padding:2px 5px;border-radius:6px;background:rgba(20,10,30,.82);color:#fff;pointer-events:none;}
+  .susp-badge{position:absolute;left:6px;top:26px;z-index:6;font-size:10px;font-weight:700;padding:2px 5px;border-radius:6px;background:rgba(20,10,30,.82);color:#fff;pointer-events:none;}
   .sc-box{max-width:920px !important;}
   .sc-top{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:10px;}
   .sc-pills{display:flex;gap:4px;flex-wrap:wrap;background:var(--bg-sunk);padding:4px;border-radius:999px;}
@@ -3534,7 +3536,7 @@
   }
 
   // ---------- Numéro de version : « Site » (cette page) et « Serveur » doivent afficher le MÊME numéro ----------
-  const SITE_VERSION = '2026.12.11.2';
+  const SITE_VERSION = '2026.12.11.3';
   (async function showVersions(){
     const el = document.getElementById('siteVersionText'); if (!el) return;
     let srv = null; try { srv = (await (await fetch(API_BASE + '/version')).json()).version; } catch(e) { srv = null; }
@@ -5077,8 +5079,29 @@
 
   // ---------- Packs ----------
   document.getElementById('openFreePackBtn').addEventListener('click', () => openPack('free'));
-  document.getElementById('packEl').addEventListener('click', () => {
-    if (meInfo && meInfo.stored_packs > 0) openPack('free');
+  // le pack du centre ouvre le pack suivant : les gratuits d'abord, puis les jetons (classique → match), les packs joueur, les packs d'édition
+  // (le compte test a tous les jetons sans limite : seulement ses packs gratuits, sinon le pack ouvrirait sans fin)
+  function nextPackToOpen(){
+    if (!meInfo) return null;
+    if (meInfo.stored_packs > 0) return ['free'];
+    if (!meInfo.is_test) { const t = PACK_ORDER.find(t => ((meInfo.pack_tokens || {})[t] || 0) > 0); if (t) return [t]; }
+    const pp = (meInfo.player_packs || [])[0]; if (pp) return ['joueur', pp.id];
+    const ep = (meInfo.edition_packs || [])[0]; if (ep) return ['edition', ep.id];
+    return null;
+  }
+  function openNextPack(){ const n = nextPackToOpen(); if (n) openPack(n[0], n[1]); else toast('Plus aucun pack à ouvrir pour le moment.'); }
+  document.getElementById('packEl').addEventListener('click', () => { if (!opening) openNextPack(); });
+  // barre espace (onglet Packs, hors champ de saisie et fenêtre ouverte) : la carte suivante pendant l'ouverture, sinon le pack suivant
+  document.addEventListener('keydown', e => {
+    if (e.key !== ' ' && e.code !== 'Space') return;
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    const tag = (e.target && e.target.tagName) || '';
+    if (/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(tag) || (e.target && e.target.isContentEditable)) return;
+    if (!document.getElementById('tab-pack').classList.contains('active')) return;
+    if ([...document.querySelectorAll('.modal-overlay, .cv-overlay, .ap-overlay, #bonusReveal')].some(m => !m.hidden && getComputedStyle(m).display !== 'none')) return;     // une fenêtre est ouverte
+    e.preventDefault();
+    if (reveal) { advanceReveal(); return; }
+    if (!opening) openNextPack();
   });
 
   const SHAKE_MS = 520;        // petite secousse du pack pendant que le serveur tire les cartes
@@ -5255,6 +5278,7 @@
     const r = reveal; if (!r) return;
     document.getElementById('revealSummary').innerHTML = 'Tu as gagné <b>+' + r.result.credits_won + ' crédits</b>.';
     document.getElementById('bigCardHost').innerHTML = '';
+    document.getElementById('packFlip').classList.remove('flipped');   // le pack revient toujours face visible (page en arrière-plan : animations retardées)
     reveal = null; opening = false;
     updateRevealHint();
     refreshMe();
@@ -5693,9 +5717,15 @@
     const btn = document.createElement('button'); btn.className = 'btn-small';
     let qty = 1;
     const stepper = document.createElement('div'); stepper.className = 'qty-step';
-    stepper.innerHTML = '<button type="button" class="qty-btn" data-d="-1" aria-label="Un de moins">−</button><span class="qty-val" aria-live="polite">1</span><button type="button" class="qty-btn" data-d="1" aria-label="Un de plus">+</button>';
-    const sync = () => {
-      stepper.querySelector('.qty-val').textContent = qty;
+    stepper.innerHTML = '<button type="button" class="qty-btn" data-d="-1" aria-label="Un de moins">−</button><input type="number" class="qty-val" inputmode="numeric" min="1" max="' + maxQ + '" value="1" aria-label="Nombre de packs (1 à ' + maxQ + ')" title="Tape le nombre (1 à ' + maxQ + ')"><button type="button" class="qty-btn" data-d="1" aria-label="Un de plus">+</button>';
+    const input = stepper.querySelector('.qty-val');
+    // nombre tapé à la main : borné entre 1 et le maximum possible (limite du jour, crédits, 50) ; une case vide attend la suite de la saisie
+    input.addEventListener('input', () => { const v = parseInt(input.value, 10); if (!isNaN(v)) { qty = Math.max(1, Math.min(maxQ, v)); sync(v !== qty); } });
+    input.addEventListener('blur', () => sync(true));
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); sync(true); if (!btn.disabled) btn.click(); } });
+    input.addEventListener('focus', () => input.select());
+    const sync = (rewrite = true) => {
+      if (rewrite) input.value = qty;
       stepper.querySelector('[data-d="-1"]').disabled = qty <= 1;
       stepper.querySelector('[data-d="1"]').disabled = qty >= maxQ;
       btn.textContent = o.blocked || (qty > 1 ? 'Acheter ' + qty + ' · ' + qty * o.unit + ' cr.' : 'Acheter');
@@ -6526,7 +6556,7 @@
     const byNote = (a, b) => tmNote(b) - tmNote(a) || a.player_name.localeCompare(b.player_name, 'fr') || a.tier.localeCompare(b.tier);
     const option = c => {
       const off = naturalOf(c) && naturalOf(c) !== cat, sp = tmUsesForm() && suspOf(c.player_name);
-      if (sp) return '<option value="' + c.id + '" disabled>' + escapeHtml(c.player_name) + ' · ' + (sp.kind === 'rouge' ? '🟥' : '🟨') + ' suspendu (carton) · ' + tierLabel(c.tier) + '</option>';
+      if (sp) return '<option value="' + c.id + '" data-susp="1" disabled>' + escapeHtml(c.player_name) + ' · ' + (sp.kind === 'rouge' ? '🟥' : '🟨') + ' suspendu (carton) · ' + tierLabel(c.tier) + '</option>';
       return '<option value="' + c.id + '">' + escapeHtml(c.player_name) + ' · ⭐' + tmNoteTxt(c) + (tmForm(c) < 100 ? ' (forme ' + pctFr(tmForm(c)) + ' %' + (c.form_full_in ? ', 100 % dans ' + fullIn(c.form_full_in) : '') + ')' : '') + (c.level ? ' (Niv. ' + c.level + ')' : '') + ' · ' + escapeHtml(c.poste) + ' · ' + tierLabel(c.tier) + (off ? ' · ⚠ −' + malus + ' %' : '') + '</option>';
     };
     const groups = [];
@@ -6559,7 +6589,7 @@
   function onTmChange(){
     const sels = tmSelects();
     const used = new Set(sels.map(s => s.value).filter(Boolean));
-    sels.forEach(sel => [...sel.options].forEach(o => { o.disabled = !!o.value && used.has(o.value) && o.value !== sel.value; }));
+    sels.forEach(sel => [...sel.options].forEach(o => { o.disabled = o.dataset.susp === '1' || (!!o.value && used.has(o.value) && o.value !== sel.value); }));     // (carte suspendue après un carton : toujours grisée)
     refreshCaptain(sels);
     refreshTeamBonus();                // (la forme de l'équipe dépend des joueurs choisis)
   }
