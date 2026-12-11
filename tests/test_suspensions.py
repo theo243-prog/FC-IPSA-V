@@ -107,6 +107,36 @@ db.expire_all(); nid = pl("Nathan")
 ok(nid in SU.active(db), "Nathan suspendu (jaune)")
 ok(nid in SU.active(db, SU.now_paris() + timedelta(hours=23)) and nid not in SU.active(db, SU.now_paris() + timedelta(hours=24, minutes=1)), "fin au bout de 24 h")
 
+print("8) RATTRAPAGE : MATCHS ENREGISTRÉS AVANT LA MISE EN LIGNE")
+import json
+from datetime import datetime
+from app.models import Match
+def old_match(opp, hours_ago, yellow=(), red=()):
+    m = Match(date=datetime(2026, 12, 5), opponent=opp, score_us=0, score_them=1, created_at=datetime.utcnow() - timedelta(hours=hours_ago),
+              yellow_json=json.dumps(list(yellow), ensure_ascii=False), red_json=json.dumps(list(red), ensure_ascii=False))
+    db.add(m); db.commit(); return m.id
+m_hier = old_match("AS Hier", 20, yellow=["Léo"], red=["Enzo"])     # rouge d'hier : encore 2 jours ; jaune d'hier : encore 4 h
+m_vieux = old_match("AS Vieux", 4 * 24, red=["Axel"])                # rouge d'il y a 4 jours : fini
+m_jaune = old_match("AS Fini", 30, yellow=["Mathis"])                # jaune d'il y a 30 h : fini
+before = db.query(ChatMessage).count()
+out = SU.backfill(db)
+db.expire_all(); act = SU.active(db)
+ok({s["player"] for s in out} == {"Enzo", "Léo"}, "rattrapage : Enzo et Léo suspendus, pas les cartons dont le délai est fini (%s)" % out)
+start = SU.now_paris() - timedelta(hours=20)
+ok(abs(act[pl("Enzo")]["ends_at"] - (start + timedelta(days=3))) < timedelta(minutes=2) and act[pl("Enzo")]["kind"] == "rouge", "rouge d'hier : 3 jours comptés depuis l'enregistrement du match")
+ok(abs(act[pl("Léo")]["ends_at"] - (start + timedelta(days=1))) < timedelta(minutes=2), "jaune d'hier : fin 24 h après l'enregistrement")
+ok(pl("Axel") not in act and pl("Mathis") not in act, "cartons trop anciens : pas de suspension")
+msgs = [m.text for m in db.query(ChatMessage).order_by(ChatMessage.id).all()[before:]]
+ok(any("Enzo" in m and "rouge" in m for m in msgs), "annonce dans le chat au rattrapage")
+ok({s["player_name"] for s in c.get("/me", headers=H["spa"]).json().get("suspensions", [])} >= {"Enzo", "Léo"}, "/me renvoie les suspensions rattrapées")
+enzo_team = team(["Lucas", "Hugo", "Nathan", "Léo", "Enzo"])
+r = c.post("/duel/proposals", json={**enzo_team, "stake": 1}, headers=H["spb"])
+ok(r.status_code == 400 and "suspendu" in r.json().get("detail", ""), "1v1 refusé avec la carte d'Enzo (%s)" % r.json().get("detail"))
+ok(SU.backfill(db) == [], "rattrapage refait : rien de plus (pas de doublon ni de nouvelle annonce)")
+c.post("/admin/suspension-lift", json={"player_name": "Enzo"}, headers=A)
+db.expire_all()
+ok(SU.backfill(db) == [] and pl("Enzo") not in SU.active(db), "suspension levée par l'admin : le rattrapage ne la remet pas")
+
 print()
 print("TOUT EST VERT" if not FAILS else "%d ÉCHEC(S)" % len(FAILS))
 if FAILS:

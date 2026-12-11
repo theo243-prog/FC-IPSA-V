@@ -55,24 +55,26 @@ def label_until(dt: datetime) -> str:
     return "%s %02d/%02d à %dh%02d" % (DAYS[dt.weekday()], dt.day, dt.month, dt.hour, dt.minute)
 
 
-def record(db: Session, match_id: str, yellow: list, red: list, now: datetime = None) -> list:
+def record(db: Session, match_id: str, yellow: list, red: list, now: datetime = None, start: datetime = None) -> list:
     """Crée les suspensions des cartons d'un match qu'on vient d'enregistrer (sans valider la transaction) et
-    annonce chaque joueur suspendu dans le chat. Renvoie [{player, kind, ends_at}] (une ligne par joueur)."""
+    annonce chaque joueur suspendu dans le chat. Renvoie [{player, kind, ends_at}] (une ligne par joueur).
+    `start` (rattrapage) : heure d'enregistrement du match ; un carton dont le délai est déjà fini est ignoré."""
     now = now or now_paris()
+    start = start or now
     per_player = {}                                                  # un joueur : son carton le plus grave du match
     for kind, names in (("jaune", yellow or []), ("rouge", red or [])):
         for name in names:
             player = db.query(Player).filter_by(name=name).first()
-            if not player:
+            if not player or start + DURATIONS[kind] <= now:
                 continue
-            db.add(CardSuspension(player_id=player.id, match_id=match_id, kind=kind, starts_at=now, ends_at=now + DURATIONS[kind]))
+            db.add(CardSuspension(player_id=player.id, match_id=match_id, kind=kind, starts_at=start, ends_at=start + DURATIONS[kind]))
             if kind == "rouge" or player.id not in per_player:
                 per_player[player.id] = (player, kind)
     db.flush()
     out = []
     ends = active(db, now)
     for player, kind in per_player.values():
-        end = ends.get(player.id, {}).get("ends_at") or now + DURATIONS[kind]
+        end = ends.get(player.id, {}).get("ends_at") or start + DURATIONS[kind]
         days = DURATIONS[kind].days
         out.append({"player": player.name, "kind": kind, "ends_at": end.isoformat()})
         try:
@@ -81,6 +83,36 @@ def record(db: Session, match_id: str, yellow: list, red: list, now: datetime = 
                            % (ICONS[kind], player.name, LABELS[kind], days, "s" if days > 1 else "", label_until(end)))
         except Exception:
             pass
+    return out
+
+
+def backfill(db: Session, now: datetime = None) -> list:
+    """Rattrapage (11/12/2026 : un carton rouge enregistré la veille de la mise en ligne ne suspendait personne) : les matchs
+    déjà enregistrés, sans aucune ligne de suspension, dont un carton est encore dans son délai (compté depuis l'enregistrement
+    du match sur le site, `Match.created_at`, sinon la date du match) suspendent leurs joueurs, avec l'annonce du chat.
+    Appelé au démarrage et par la tâche de fond ; sans effet une fois fait (le match a ses lignes, même levées par l'admin)."""
+    import json
+    from .models import Match
+    from .weekly import to_paris
+    now = now or now_paris()
+    longest = max(DURATIONS.values())
+    done = {m for (m,) in db.query(CardSuspension.match_id).filter(CardSuspension.match_id.isnot(None)).distinct().all()}
+    out = []
+    for match in db.query(Match).filter((Match.red_json.isnot(None)) | (Match.yellow_json.isnot(None))).all():
+        if match.id in done:
+            continue
+        start = to_paris(match.created_at) if match.created_at else match.date
+        if start is None or start + longest <= now or start > now:
+            continue
+        try:
+            yellow = json.loads(match.yellow_json or "[]") or []
+            red = json.loads(match.red_json or "[]") or []
+        except Exception:
+            continue
+        if yellow or red:
+            out += record(db, match.id, yellow, red, now=now, start=start)
+    if out:
+        db.commit()
     return out
 
 
