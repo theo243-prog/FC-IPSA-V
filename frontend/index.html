@@ -1337,6 +1337,44 @@
   .mys-line{font-size:14px;margin:6px 0;} .mys-h{font-size:15px;margin:14px 0 6px;}
   .mys-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;}
   .mys-table td{padding:4px 6px;font-size:13px;}
+  /* Centre de stats du profil (graphes SVG dessinés par le site) */
+  .sc-box{max-width:920px !important;}
+  .sc-top{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:10px;}
+  .sc-pills{display:flex;gap:4px;flex-wrap:wrap;background:var(--bg-sunk);padding:4px;border-radius:999px;}
+  .sc-pills button{border:0;background:none;color:var(--text);font:inherit;font-size:13px;padding:6px 11px;border-radius:999px;cursor:pointer;}
+  .sc-pills button.on{background:var(--accent);color:var(--accent-text);font-weight:700;}
+  .sc-tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:12px;scrollbar-width:thin;}
+  .sc-tabs button{flex:0 0 auto;border:2px solid transparent;background:var(--bg-sunk);color:var(--text);font:inherit;font-size:13.5px;padding:7px 12px;border-radius:12px;cursor:pointer;}
+  .sc-tabs button.on{border-color:var(--accent);font-weight:700;}
+  .sc-grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;}
+  .sc-card{background:var(--bg-sunk);border-radius:14px;padding:12px;min-width:0;animation:scIn .35s ease both;}
+  .sc-card h4{margin:0 0 8px;font-size:14.5px;}
+  .sc-cap{font-size:12px;color:var(--text-muted);margin-top:6px;min-height:16px;}
+  .sc-cap.on{color:var(--text);font-weight:600;}
+  .sc-svg{width:100%;height:auto;display:block;overflow:visible;}
+  .sc-svg text{fill:var(--text-muted);font-size:11px;font-family:inherit;}
+  .sc-svg .sc-band{font-size:10px;text-anchor:end;}
+  .sc-svg.sc-big text{font-size:15px;}
+  .sc-svg .sc-grid{stroke:var(--text-muted);stroke-opacity:.18;stroke-width:1;}
+  .sc-svg [data-tip]{cursor:pointer;}
+  .sc-svg [data-tip]:hover{opacity:.8;}
+  .sc-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px;margin-bottom:12px;}
+  .sc-tile{background:var(--bg-sunk);border-radius:12px;padding:10px 8px;text-align:center;animation:scIn .35s ease both;}
+  .sc-tile b{display:block;font-size:20px;} .sc-tile > span{font-size:11.5px;color:var(--text-muted);}
+  .sc-legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;margin-top:6px;}
+  .sc-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px;}
+  .sc-hb{display:grid;grid-template-columns:minmax(70px,34%) 1fr auto;gap:6px;align-items:center;font-size:12.5px;margin:4px 0;}
+  .sc-hb .bar{height:12px;border-radius:6px;background:var(--bg-elevated);overflow:hidden;}
+  .sc-hb .bar i{display:block;height:100%;border-radius:6px;transform-origin:left;animation:scGrow .6s ease both;}
+  .sc-hb span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .sc-heat{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,16px);grid-auto-columns:16px;gap:4px;overflow-x:auto;padding-bottom:2px;}
+  .sc-heat div{border-radius:4px;background:var(--bg-elevated);cursor:pointer;}
+  .sc-empty{font-size:13px;color:var(--text-muted);text-align:center;padding:18px 6px;}
+  .sc-note{font-size:12px;color:var(--text-muted);margin:4px 0 10px;}
+  .sc-priv{font-size:12px;color:var(--text-muted);margin:-4px 0 10px;}
+  @keyframes scIn{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:none;}}
+  @keyframes scGrow{from{transform:scaleX(0);}to{transform:scaleX(1);}}
+  @media (prefers-reduced-motion: reduce){.sc-card,.sc-tile,.sc-hb .bar i{animation:none;}}
   @media (max-width:600px){.mys-tiles{grid-template-columns:repeat(2,minmax(0,1fr));} .mys-cols{grid-template-columns:1fr;}}
   /* ---- Statistiques de fin de match ---- */
   .match-stats:empty{display:none;}
@@ -1900,6 +1938,12 @@
   <div class="modal-box help-box" role="dialog" aria-modal="true" aria-labelledby="compareTitle" style="max-width:720px;">
     <div class="modal-header"><h2 id="compareTitle">🔄 Comparer nos collections</h2><button class="modal-close" id="compareClose" type="button" aria-label="Fermer">✕</button></div>
     <div id="compareBody"></div>
+  </div>
+</div>
+<div class="modal-overlay" id="statsModal">
+  <div class="modal-box help-box sc-box" role="dialog" aria-modal="true" aria-labelledby="statsTitle">
+    <div class="modal-header"><h2 id="statsTitle">📈 Statistiques</h2><button class="modal-close" id="statsClose" type="button" aria-label="Fermer">✕</button></div>
+    <div id="statsBody"></div>
   </div>
 </div>
 <div class="modal-overlay" id="confirmModal">
@@ -3027,7 +3071,7 @@
       '<div class="showcase-row" id="profShowcase"></div><div id="profShowcaseEditor"></div>' +
       '<div class="profile-section">Succès<small>' + p.badges.earned + ' niveau' + (p.badges.earned > 1 ? 'x' : '') + ' sur ' + p.badges.total + '</small></div>' + achievementsHTML + secretsHTML(p, secrets) +
       '<div class="profile-section">Raretés<small>packs ouverts : ' + p.packs_opened + (p.best_streak ? ' · meilleure série : ' + p.best_streak + ' j' : '') + '</small></div><div class="tier-bars">' + tiersHTML + '</div>' +
-      '<div class="share-actions" style="margin-top:18px;"><button class="btn-secondary" type="button" id="profCollection">' + (mine ? 'Voir ma collection' : 'Voir sa collection') + '</button>' + (meInfo && meInfo.features && meInfo.features.art ? '<button class="btn-secondary" type="button" id="profPuzzle">🧩 ' + (mine ? 'Mon puzzle Art' : 'Son puzzle Art') + '</button>' : '') + (mine ? '<button class="btn-secondary" type="button" id="profShare">📤 Partager mon profil en image</button><button class="btn-secondary" type="button" id="profInvite">🤝 Inviter un ami</button><button class="btn-secondary" type="button" id="profCosm">🎨 Titre et cadre</button>' + (p.avatar ? '<button class="btn-secondary" type="button" id="profPhotoDel">🗑️ Retirer ma photo</button>' : '') : '') + (mine ? '' : '<button class="btn-primary" type="button" id="profChallenge">⚔️ Défier ' + escapeHtml(p.pseudo) + '</button>' + (meInfo ? '<button class="btn-secondary" type="button" id="profCompare">🔄 Comparer nos collections</button>' : '') + '') + '</div>';
+      '<div class="share-actions" style="margin-top:18px;"><button class="btn-secondary" type="button" id="profCollection">' + (mine ? 'Voir ma collection' : 'Voir sa collection') + '</button>' + (meInfo ? '<button class="btn-secondary" type="button" id="profStats">📈 Statistiques</button>' : '') + (meInfo && meInfo.features && meInfo.features.art ? '<button class="btn-secondary" type="button" id="profPuzzle">🧩 ' + (mine ? 'Mon puzzle Art' : 'Son puzzle Art') + '</button>' : '') + (mine ? '<button class="btn-secondary" type="button" id="profShare">📤 Partager mon profil en image</button><button class="btn-secondary" type="button" id="profInvite">🤝 Inviter un ami</button><button class="btn-secondary" type="button" id="profCosm">🎨 Titre et cadre</button>' + (p.avatar ? '<button class="btn-secondary" type="button" id="profPhotoDel">🗑️ Retirer ma photo</button>' : '') : '') + (mine ? '' : '<button class="btn-primary" type="button" id="profChallenge">⚔️ Défier ' + escapeHtml(p.pseudo) + '</button>' + (meInfo ? '<button class="btn-secondary" type="button" id="profCompare">🔄 Comparer nos collections</button>' : '') + '') + '</div>';
     const row = document.getElementById('profShowcase');
     if (!p.showcase.length) row.innerHTML = '<p class="muted">Aucune carte pour l\'instant.</p>';
     p.showcase.forEach(c => { const el = makeMiniCard(c, { hideCount: true }); el.style.cursor = 'default'; row.appendChild(el); });
@@ -3041,6 +3085,7 @@
     else document.getElementById('profChallenge').addEventListener('click', () => { closeUserCollectionModal(); startChallenge(p.pseudo, null); });
     if (!mine && byId('profCompare')) byId('profCompare').addEventListener('click', () => openCompare(p.pseudo));
     if (byId('profPuzzle')) byId('profPuzzle').addEventListener('click', () => openArtPuzzle(mine ? null : p.pseudo));
+    if (byId('profStats')) byId('profStats').addEventListener('click', () => openStatsCenter(p.pseudo));
   }
   async function editShowcase(p){
     const box = document.getElementById('profShowcaseEditor');
@@ -3482,7 +3527,7 @@
   }
 
   // ---------- Numéro de version : « Site » (cette page) et « Serveur » doivent afficher le MÊME numéro ----------
-  const SITE_VERSION = '2026.12.10.5';
+  const SITE_VERSION = '2026.12.11.1';
   (async function showVersions(){
     const el = document.getElementById('siteVersionText'); if (!el) return;
     let srv = null; try { srv = (await (await fetch(API_BASE + '/version')).json()).version; } catch(e) { srv = null; }
@@ -7424,6 +7469,226 @@
   }
   byId('compareClose').addEventListener('click', () => { byId('compareModal').style.display = 'none'; });
   byId('compareModal').addEventListener('click', e => { if (e.target.id === 'compareModal') byId('compareModal').style.display = 'none'; });
+
+  // ---------- Centre de stats du profil (graphes SVG dessinés ici, sans bibliothèque) ----------
+  // GET /users/{pseudo}/stats-center : la partie publique pour tous les comptes connectés ; crédits, activité et 1v1 détaillé pour soi seul.
+  const SC = { pseudo: null, scope: 'all', tab: 'overview', data: null };
+  const SC_COL = ['#7A3FC9', '#F06EAA', '#2FA45E', '#E0A21B', '#3B82F6', '#E4572E', '#0F7A93', '#9AA3AA'];
+  const SC_RES = { V: '#2FA45E', N: '#E0A21B', D: '#E4572E' };
+  const SC_DIV = { fer: '#7C7C86', bronze: '#B87333', argent: '#AEB7BF', or: '#E0A21B', platine: '#3FB8C9', diamant: '#4C7CF0', champion: '#C04CF0', elite: '#F06EAA' };
+  const scE = s => escapeHtml(String(s == null ? '' : s));
+  const scN = n => (n == null ? '—' : Number(n).toLocaleString('fr-FR'));
+  const scDay = iso => { const d = new Date(iso); return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }); };
+  const scEmpty = t => '<div class="sc-empty">' + (t || 'Pas encore de données') + '</div>';
+  const scCard = (title, inner, cap) => '<div class="sc-card"><h4>' + title + '</h4>' + inner + '<div class="sc-cap" data-def="' + scE(cap || 'Touche le graphe pour le détail') + '">' + scE(cap || 'Touche le graphe pour le détail') + '</div></div>';
+  const scTile = (v, l) => '<div class="sc-tile"><b>' + v + '</b><span>' + l + '</span></div>';
+  const scLegend = series => '<div class="sc-legend">' + series.map(s => '<span><i style="background:' + s.color + '"></i>' + scE(s.name) + '</span>').join('') + '</div>';
+  // courbe : pts [{y, tip, color}], o.bands [{from, to, color, label}]
+  function scLine(pts, o){
+    o = o || {}; if (!pts.length) return scEmpty();
+    const W = 600, H = o.h || 230, P = { l: 44, r: 10, t: 10, b: 14 };
+    let lo = Math.min(...pts.map(p => p.y)), hi = Math.max(...pts.map(p => p.y));
+    if (hi - lo < 40) { hi += 20; lo -= 20; }
+    const pad = (hi - lo) * .08; lo -= pad; hi += pad;
+    const n = pts.length, X = i => P.l + (n === 1 ? (W - P.l - P.r) / 2 : i * (W - P.l - P.r) / (n - 1));
+    const Y = v => P.t + (hi - v) * (H - P.t - P.b) / (hi - lo);
+    const col = o.color || '#7A3FC9';
+    let s = '<svg class="sc-svg" viewBox="0 0 ' + W + ' ' + H + '">';
+    (o.bands || []).forEach(b => {
+      const top = b.to == null ? hi : Math.min(hi, b.to), bot = b.from == null ? lo : Math.max(lo, b.from);
+      if (top > bot) s += '<rect x="' + P.l + '" y="' + Y(top) + '" width="' + (W - P.l - P.r) + '" height="' + (Y(bot) - Y(top)) + '" fill="' + b.color + '" opacity=".14"/>' +
+        ((Y(bot) - Y(top)) > 14 ? '<text class="sc-band" x="' + (W - P.r - 4) + '" y="' + (Y(top) + 12) + '">' + scE(b.label) + '</text>' : '');
+    });
+    for (let k = 0; k <= 3; k++) { const v = lo + (hi - lo) * k / 3; s += '<line class="sc-grid" x1="' + P.l + '" x2="' + (W - P.r) + '" y1="' + Y(v) + '" y2="' + Y(v) + '"/><text x="' + (P.l - 6) + '" y="' + (Y(v) + 4) + '" text-anchor="end">' + Math.round(v) + '</text>'; }
+    const d = pts.map((p, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(p.y).toFixed(1)).join(' ');
+    s += '<path d="' + d + ' L' + X(n - 1).toFixed(1) + ' ' + (H - P.b) + ' L' + X(0).toFixed(1) + ' ' + (H - P.b) + ' Z" fill="' + col + '" opacity=".13"/>';
+    s += '<path d="' + d + '" fill="none" stroke="' + col + '" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
+    const step = n > 1 ? (W - P.l - P.r) / (n - 1) : W - P.l - P.r, r = n > 80 ? 2 : n > 30 ? 3 : 4.5;
+    pts.forEach((p, i) => {
+      s += '<circle cx="' + X(i).toFixed(1) + '" cy="' + Y(p.y).toFixed(1) + '" r="' + r + '" fill="' + (p.color || col) + '"/>';
+      s += '<rect x="' + (X(i) - step / 2).toFixed(1) + '" y="' + P.t + '" width="' + Math.max(step, 2).toFixed(1) + '" height="' + (H - P.t - P.b) + '" fill="transparent" data-tip="' + scE(p.tip) + '"/>';
+    });
+    return s + '</svg>';
+  }
+  // barres empilées (ou de part et d'autre de l'axe avec o.diverge : values[0] en haut, values[1] en bas)
+  function scBars(items, series, o){
+    o = o || {}; if (!items.length || !items.some(it => it.values.some(v => v))) return scEmpty(o.empty);
+    const W = 380, H = o.h || 190, P = { l: 30, r: 4, t: 8, b: 20 };          // (étroit : le texte reste lisible dans une case de la grille)
+    const up = items.map(it => o.diverge ? it.values[0] : it.values.reduce((a, b) => a + b, 0)), down = items.map(it => o.diverge ? it.values[1] : 0);
+    const maxU = Math.max(1, ...up), maxD = o.diverge ? Math.max(1, ...down) : 0;
+    const inner = H - P.t - P.b, zero = P.t + inner * maxU / (maxU + maxD), k = inner / (maxU + maxD);
+    const bw = (W - P.l - P.r) / items.length;
+    let s = '<svg class="sc-svg sc-big" viewBox="0 0 ' + W + ' ' + H + '">';
+    [maxU, maxU / 2].forEach(v => { const y = zero - v * k; s += '<line class="sc-grid" x1="' + P.l + '" x2="' + (W - P.r) + '" y1="' + y + '" y2="' + y + '"/><text x="' + (P.l - 5) + '" y="' + (y + 4) + '" text-anchor="end">' + Math.round(v) + '</text>'; });
+    if (o.diverge) s += '<text x="' + (P.l - 5) + '" y="' + (zero + maxD * k + 4) + '" text-anchor="end">-' + Math.round(maxD) + '</text>';
+    s += '<line class="sc-grid" style="stroke-opacity:.45" x1="' + P.l + '" x2="' + (W - P.r) + '" y1="' + zero + '" y2="' + zero + '"/>';
+    const every = Math.ceil(items.length / (o.labels || 8));
+    items.forEach((it, i) => {
+      const x = P.l + i * bw + bw * .14, w = Math.max(1, bw * .72);
+      if (o.diverge) {
+        it.values.forEach((v, j) => { if (!v) return; const h = v * k; s += '<rect x="' + x.toFixed(1) + '" y="' + (j ? zero : zero - h).toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="2" fill="' + series[j].color + '" data-tip="' + scE(it.label + ' · ' + series[j].name + ' : ' + scN(v)) + '"/>'; });
+      } else {
+        let y = zero;
+        it.values.forEach((v, j) => { if (!v) return; const h = v * k; y -= h; s += '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + h.toFixed(1) + '" fill="' + series[j].color + '" data-tip="' + scE(it.label + ' · ' + series[j].name + ' : ' + scN(v) + (it.values.length > 1 ? ' (total ' + scN(up[i]) + ')' : '')) + '"/>'; });
+      }
+      if (i % every === 0) s += '<text x="' + (x + w / 2).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle">' + scE(it.short || it.label) + '</text>';
+    });
+    return s + '</svg>' + (series.length > 1 ? scLegend(series) : '');
+  }
+  // anneau : segs [{label, value, color}]
+  function scDonut(segs, center, sub){
+    const tot = segs.reduce((a, b) => a + b.value, 0); if (!tot) return scEmpty();
+    const R = 70, C = 2 * Math.PI * R; let off = 0;
+    let s = '<svg class="sc-svg" viewBox="0 0 200 200" style="max-width:230px;margin:0 auto;"><g transform="rotate(-90 100 100)">';
+    segs.forEach(g => { const len = C * g.value / tot; s += '<circle cx="100" cy="100" r="' + R + '" fill="none" stroke="' + g.color + '" stroke-width="28" stroke-dasharray="' + Math.max(0, len - 1.5).toFixed(2) + ' ' + C.toFixed(2) + '" stroke-dashoffset="' + (-off).toFixed(2) + '" data-tip="' + scE(g.label + ' : ' + scN(g.value) + ' (' + Math.round(100 * g.value / tot) + ' %)') + '"/>'; off += len; });
+    s += '</g><text x="100" y="98" text-anchor="middle" style="font-size:26px;font-weight:700;fill:var(--text)">' + scE(center) + '</text><text x="100" y="118" text-anchor="middle" style="font-size:11px">' + scE(sub || '') + '</text></svg>';
+    return s + scLegend(segs.map(g => ({ name: g.label + ' · ' + scN(g.value), color: g.color })));
+  }
+  // radar : axes [{label, value 0..100}]
+  function scRadar(axes){
+    const W = 340, H = 280, cx = 170, cy = 140, R = 100, n = axes.length;
+    const pt = (i, v) => { const a = -Math.PI / 2 + i * 2 * Math.PI / n; return [cx + Math.cos(a) * R * v / 100, cy + Math.sin(a) * R * v / 100]; };
+    let s = '<svg class="sc-svg" viewBox="0 0 ' + W + ' ' + H + '" style="max-width:380px;margin:0 auto;">';
+    [25, 50, 75, 100].forEach(v => { s += '<polygon class="sc-grid" fill="none" points="' + axes.map((_, i) => pt(i, v).join(',')).join(' ') + '"/>'; });
+    axes.forEach((a, i) => { const [x, y] = pt(i, 100), [lx, ly] = pt(i, 122); s += '<line class="sc-grid" x1="' + cx + '" y1="' + cy + '" x2="' + x + '" y2="' + y + '"/><text x="' + lx.toFixed(1) + '" y="' + (ly + 4).toFixed(1) + '" text-anchor="middle" style="font-size:12px;fill:var(--text)">' + scE(a.label) + '</text>'; });
+    s += '<polygon points="' + axes.map((a, i) => pt(i, Math.max(4, a.value)).join(',')).join(' ') + '" fill="#F06EAA" fill-opacity=".35" stroke="#F06EAA" stroke-width="2.5" stroke-linejoin="round"/>';
+    axes.forEach((a, i) => { const [x, y] = pt(i, Math.max(4, a.value)); s += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="6" fill="#7A3FC9" data-tip="' + scE(a.label + ' : ' + a.value + ' / 100') + '"/>'; });
+    return s + '</svg>';
+  }
+  // barres horizontales : rows [{label, value, max?, color?, right?}]
+  function scHBars(rows, color){
+    if (!rows.length) return scEmpty();
+    const max = Math.max(1, ...rows.map(r => r.max != null ? r.max : r.value));
+    return rows.map((r, i) => '<div class="sc-hb" data-tip="' + scE(r.tip || (r.label + ' : ' + scN(r.value))) + '"><span>' + (r.html || scE(r.label)) + '</span><div class="bar"><i style="width:' + Math.max(2, 100 * r.value / (r.max != null ? Math.max(1, r.max) : max)).toFixed(1) + '%;background:' + (r.color || color || SC_COL[i % SC_COL.length]) + ';animation-delay:' + (i * 40) + 'ms"></i></div><b>' + (r.right != null ? r.right : scN(r.value)) + '</b></div>').join('');
+  }
+  // grille de régularité (13 semaines, une colonne par semaine, du lundi au dimanche)
+  function scHeat(days){
+    if (!days.length) return scEmpty();
+    const max = Math.max(1, ...days.map(d => d.n)), first = new Date(days[0].day + 'T12:00:00'), lead = (first.getDay() + 6) % 7;
+    let s = '<div class="sc-heat">' + '<div style="visibility:hidden"></div>'.repeat(lead);
+    days.forEach(d => { const a = d.n ? .25 + .75 * d.n / max : 0; s += '<div style="' + (d.n ? 'background:rgba(122,63,201,' + a.toFixed(2) + ')' : '') + '" data-tip="' + scE(scDay(d.day) + ' : ' + (d.n ? d.n + ' action' + (d.n > 1 ? 's' : '') : 'pas venu')) + '"></div>'; });
+    return s + '</div>';
+  }
+  const scDivOf = elo => { const L = (SC.data && SC.data.duel.divisions) || []; let r = L[0]; L.forEach(d => { if (d.from == null || elo >= d.from) r = d; }); return r; };
+
+  function scOverview(d){
+    const o = d.overview, du = o.duels || {};
+    return '<div class="sc-tiles">' + scTile(scN(o.elo) + ' ' + (o.division ? o.division.icon : ''), 'Elo · ' + scE(o.division ? o.division.name : '')) +
+      scTile(scN(du.played), 'matchs 1v1') + scTile(du.win_rate != null ? du.win_rate + ' %' : '—', 'de victoires') +
+      scTile(o.completion_pct + ' %', 'de la collection') + scTile(o.game_completion_pct + ' %', 'du jeu complété') + scTile(scN(o.packs_opened), 'packs ouverts') +
+      scTile(o.badges + ' / ' + o.badges_total, 'niveaux de succès') + scTile(scN(o.best_streak), 'jours de connexion (record)') +
+      scTile(o.days != null ? scN(o.days) : '—', 'jours depuis l\'inscription') + '</div>' +
+      '<div class="sc-grid2">' + scCard('🕸️ Profil de joueur', scRadar(o.radar), 'Chaque axe est noté sur 100') +
+      scCard('⚔️ Bilan 1v1', scDonut([{ label: 'Victoires', value: du.won || 0, color: SC_RES.V }, { label: 'Nuls', value: du.drawn || 0, color: SC_RES.N }, { label: 'Défaites', value: du.lost || 0, color: SC_RES.D }], scN(du.played || 0), 'matchs')) + '</div>';
+  }
+  function scDuel(d){
+    const du = d.duel, bands = du.divisions.map((v, i) => ({ from: v.from, to: du.divisions[i + 1] ? du.divisions[i + 1].from : null, color: SC_DIV[v.id] || '#888', label: v.icon + ' ' + v.name }));
+    const pts = du.elo_points.map((p, i) => ({ y: p.elo, color: p.r ? SC_RES[p.r] : null, tip: (i ? scDay(p.t) + ' · ' + ({ V: 'victoire', N: 'nul', D: 'défaite' })[p.r] + ' · ' : 'Départ · ') + 'Elo ' + p.elo + ' (' + scDivOf(p.elo).name + ')' }));
+    let h = scCard('📈 Courbe d\'Elo', scLine(pts, { bands }), 'Chaque point est un match (vert victoire, jaune nul, rouge défaite) ; le fond montre les divisions') +
+      '<div class="sc-grid2" style="margin-top:12px;">' + scCard('📅 Résultats par mois', scBars(du.months.map(m => ({ label: m.label, short: m.label.split(' ')[0].slice(0, 3) + '.', values: [m.wins, m.draws, m.losses] })), [{ name: 'Victoires', color: SC_RES.V }, { name: 'Nuls', color: SC_RES.N }, { name: 'Défaites', color: SC_RES.D }])) +
+      scCard('🏅 Divisions des saisons passées', du.division_history.length ? scHBars(du.division_history.map(x => { const k = du.divisions.findIndex(v => v.id === x.id); return { label: x.label, html: scE(x.label), value: k + 1, max: du.divisions.length, color: SC_DIV[x.id], right: x.icon + ' ' + scE(x.name), tip: x.label + ' : ' + x.name }; })) : scEmpty('Aucune saison terminée'), 'Meilleure division atteinte chaque saison') + '</div>';
+    const p = d.duel_private;
+    if (!p) return h + '<p class="sc-note">🔒 Ses formations, adversaires et cartes ne sont visibles que par lui.</p>';
+    const tbl = (rows, cols) => rows.length ? '<table class="duel-table mys-table" style="width:100%"><tbody>' + rows.map(r => '<tr>' + cols.map(c => '<td' + (c.n ? ' class="num"' : '') + '>' + c.f(r) + '</td>').join('') + '</tr>').join('') + '</tbody></table>' : scEmpty();
+    const big = p.biggest_win ? p.biggest_win.for + '–' + p.biggest_win.against : '—';
+    h += '<h3 class="mys-h">🔒 Rien que pour toi</h3><div class="sc-tiles">' + scTile(scN(p.played), 'matchs (période)') + scTile(p.win_pct + ' %', 'de victoires') +
+      scTile((p.goal_diff > 0 ? '+' : '') + p.goal_diff, 'différence de buts') + scTile(p.goals_for + ' – ' + p.goals_against, 'buts pour – contre') +
+      scTile(scN(p.best_streak), 'victoires de suite (record)') + scTile(big, 'plus large victoire') + '</div>';
+    h += '<div class="sc-grid2">' + scCard('⚽ Buts des derniers matchs', scBars(p.goals.map((g, i) => ({ label: scDay(g.t) + ' (' + g.for + '–' + g.against + ')', short: String(i + 1), values: [g.for, g.against] })), [{ name: 'Marqués', color: SC_RES.V }, { name: 'Encaissés', color: SC_RES.D }], { diverge: true, labels: 8 })) +
+      scCard('🕐 Heures de jeu', scBars(p.hours.map((v, i) => ({ label: i + ' h', short: i + 'h', values: [v] })), [{ name: 'Matchs', color: '#7A3FC9' }], { labels: 6 })) +
+      scCard('🧩 Formations', scHBars(p.formations.map(f => ({ label: f.id, value: f.played, right: Math.round(100 * f.wins / Math.max(1, f.played)) + ' % V', tip: f.id + ' : ' + f.played + ' matchs, ' + f.wins + ' victoires' })))) +
+      scCard('🎯 Tactiques', scHBars(p.tactics.map(f => ({ label: f.id, value: f.played, right: Math.round(100 * f.wins / Math.max(1, f.played)) + ' % V', tip: f.id + ' : ' + f.played + ' matchs, ' + f.wins + ' victoires' })))) +
+      scCard('🤝 Adversaires', tbl(p.opponents.slice(0, 10), [{ f: o => pseudoLink(o.pseudo) }, { n: 1, f: o => o.played + ' m' }, { n: 1, f: o => '<span style="color:var(--gain)">' + o.wins + '</span>-' + o.draws + '-<span style="color:var(--spend)">' + o.losses + '</span>' }])) +
+      scCard('🃏 Cartes les plus jouées', scHBars(p.top_cards.map(c => ({ label: c.player + ' (' + tierLabel(c.tier) + ')', value: c.played, color: TIER_COLORS[c.tier], right: c.played + ' · ' + Math.round(100 * c.wins / Math.max(1, c.played)) + ' % V' })))) +
+      scCard('🥅 Mes buteurs', scHBars(p.scorers.map(c => ({ label: c.player, value: c.count })), '#2FA45E')) +
+      scCard('🎯 Mes passeurs', scHBars(p.assists.map(c => ({ label: c.player, value: c.count })), '#3B82F6')) + '</div>';
+    return h;
+  }
+  function scCollection(d){
+    const c = d.collection; if (!c) return scEmpty();
+    const tiers = c.tiers.filter(t => t.total > 0);
+    return '<div class="sc-tiles">' + scTile(c.completion_pct + ' %', 'de la collection') + scTile(scN(c.cards_owned) + ' / ' + scN(c.cards_total), 'cartes différentes') +
+      scTile(scN(c.duplicates), 'doublons') + scTile(scN(c.duplicates_value) + ' cr.', 'si on vend les doublons') + '</div>' +
+      '<div class="sc-grid2">' + scCard('🎨 Cartes par rareté', scDonut(tiers.filter(t => t.owned).map(t => ({ label: tierLabel(t.tier), value: t.owned, color: TIER_COLORS[t.tier] || '#999' })), scN(c.cards_owned), 'cartes')) +
+      scCard('📚 Progression par rareté', scHBars(tiers.map(t => ({ label: tierLabel(t.tier), value: t.owned, max: t.total, color: TIER_COLORS[t.tier], right: t.owned + ' / ' + t.total })))) +
+      scCard('⬆️ Cartes évoluées', scBars(c.levels.map(l => ({ label: 'Niveau ' + l.level, short: 'Niv. ' + l.level, values: [l.count] })), [{ name: 'Cartes', color: '#E0A21B' }], { empty: 'Aucune carte évoluée' })) +
+      scCard('💎 Ses cartes les plus rares', c.rarest.length ? scHBars(c.rarest.map(r => ({ label: r.name + ' (' + tierLabel(r.tier) + ')', value: 100 - r.pct, max: 100, color: TIER_COLORS[r.tier], right: r.owners + ' joueur' + (r.owners > 1 ? 's' : ''), tip: r.name + ' : possédée par ' + r.owners + ' joueur' + (r.owners > 1 ? 's' : '') + ' sur ' + r.total }))) : scEmpty(), 'Les cartes que le moins de joueurs possèdent') + '</div>';
+  }
+  function scEconomy(d){
+    const e = d.economy; if (!e) return scEmpty();
+    const top = (arr, n) => { const head = arr.slice(0, n), rest = arr.slice(n).reduce((a, b) => a + b.value, 0); return head.map((x, i) => ({ label: x.label, value: x.value, color: SC_COL[i % SC_COL.length] })).concat(rest ? [{ label: 'Autres', value: rest, color: '#9AA3AA' }] : []); };
+    const bal = e.days.filter(x => x.balance != null).map(x => ({ y: x.balance, tip: scDay(x.day) + ' : ' + scN(x.balance) + ' crédits' }));
+    const m = e.market;
+    return '<div class="sc-tiles">' + scTile(scN(e.credits), 'crédits en poche') + scTile('<span style="color:var(--gain)">+' + scN(e.gains_total) + '</span>', 'gagnés (période)') +
+      scTile('<span style="color:var(--spend)">-' + scN(e.spent_total) + '</span>', 'dépensés (période)') + scTile(scN(m.sold) + ' · ' + scN(m.sold_credits) + ' cr.', 'cartes vendues au marché') +
+      scTile(scN(m.bought) + ' · ' + scN(m.bought_credits) + ' cr.', 'cartes achetées au marché') + '</div>' +
+      (e.since ? '<p class="sc-note">L\'historique des crédits remonte au ' + scDay(e.since) + ' (90 jours au plus).</p>' : '') +
+      scCard('💰 Mon solde de crédits', scLine(bal, { color: '#E0A21B' }), 'Solde à la fin de chaque jour') +
+      '<div class="sc-grid2" style="margin-top:12px;">' + scCard('📊 Gains et dépenses par jour', scBars(e.days.map(x => ({ label: scDay(x.day), short: scDay(x.day), values: [x.gains, x.spent] })), [{ name: 'Gagnés', color: '#2FA45E' }, { name: 'Dépensés', color: '#E4572E' }], { diverge: true, labels: 8 })) +
+      scCard('🟢 D\'où viennent mes crédits', scDonut(top(e.gains_by, 6), '+' + scN(e.gains_total), 'gagnés')) +
+      scCard('🔴 Où vont mes crédits', scDonut(top(e.spent_by, 6), '-' + scN(e.spent_total), 'dépensés')) + '</div>';
+  }
+  function scActivity(d){
+    const a = d.activity, e = d.economy, pr = d.progress; if (!a) return scEmpty();
+    const types = []; (e ? e.packs_days : []).forEach(x => Object.keys(x.by).forEach(k => { if (!types.includes(k)) types.push(k); }));
+    const series = types.map((t, i) => ({ name: t, color: SC_COL[i % SC_COL.length] }));
+    const packs = (e ? e.packs_days : []).map(x => ({ label: scDay(x.day), short: scDay(x.day), values: types.map(t => x.by[t] || 0) }));
+    const mg = pr ? pr.minigame : null, KIND = { quiz: '❓ Quiz', penalty: '🥅 Tirs au but', tirs: '🥅 Tirs au but', whois: '🕵️ Qui est-ce ?' };
+    return '<div class="sc-tiles">' + scTile(a.active + ' / ' + a.days.length, 'jours actifs (13 semaines)') + (mg ? scTile(scN(mg.days), 'mini-jeux joués') + scTile(scN(mg.score), 'bonnes réponses / buts') : '') +
+      (pr ? scTile(pr.pass.filter(p => p.completed).length, 'Pass terminés') : '') + '</div>' +
+      scCard('🗓️ Ma régularité', scHeat(a.days), 'Une case par jour, plus foncée quand tu as beaucoup joué') +
+      '<div class="sc-grid2" style="margin-top:12px;">' + scCard('📦 Packs ouverts par jour', scBars(packs, series, { labels: 8, empty: 'Aucun pack ouvert sur la période' }), 'Compté depuis le 22 novembre') +
+      scCard('🎫 Niveau du Pass chaque mois', pr && pr.pass.length ? scBars(pr.pass.map(p => ({ label: p.label + (p.premium ? ' (Premium)' : ''), short: p.label.split(' ')[0].slice(0, 3) + '.', values: [p.level] })), [{ name: 'Niveau', color: '#F06EAA' }]) : scEmpty()) +
+      (mg && mg.by_kind.length ? scCard('🎮 Mini-jeux', scHBars(mg.by_kind.map(k => ({ label: KIND[k.kind] || k.kind, value: k.days, right: k.days + ' j · ' + k.score + ' pts' })))) : '') + '</div>';
+  }
+  function scModes(d){
+    const m = d.modes, t = m.tournament || {}, pr = m.prono || {}, LV = { facile: '🟢 Facile', normal: '🟠 Normal', difficile: '🔴 Difficile' };
+    return '<div class="sc-tiles">' + scTile(scN(t.played || 0), 'matchs de tournoi') + scTile(scN(t.wins || 0), 'gagnés au tournoi') +
+      scTile(scN(pr.bets || 0), 'pronostics') + scTile(scN(pr.exact || 0), 'scores exacts') + scTile(((pr.net || 0) > 0 ? '+' : '') + scN(pr.net || 0), 'gain net des pronostics') +
+      scTile(scN(m.motm_votes || 0), 'votes homme du match') + '</div><div class="sc-grid2">' +
+      scCard('🏟️ Défi du club', scHBars((m.club || []).map(c => ({ label: LV[c.level] || c.level, value: c.wins, max: Math.max(1, c.played), right: c.wins + ' / ' + c.played, tip: (LV[c.level] || c.level) + ' : ' + c.wins + ' victoires en ' + c.played + ' matchs' })), '#2FA45E'), 'Victoires sur matchs joués, par niveau') +
+      scCard('🎯 Draft', (m.draft || []).length ? scBars(m.draft.map(r => ({ label: r.label + ' · Elo ' + r.elo, short: r.label.split(' ')[0].slice(0, 3) + '.', values: [r.wins, r.draws, r.losses] })), [{ name: 'Victoires', color: SC_RES.V }, { name: 'Nuls', color: SC_RES.N }, { name: 'Défaites', color: SC_RES.D }]) : scEmpty('Aucune partie de draft')) +
+      scCard('🔮 Pronostics', pr.bets ? scDonut([{ label: 'Gagnés', value: pr.won || 0, color: SC_RES.V }, { label: 'Perdus', value: pr.lost || 0, color: SC_RES.D }, { label: 'En cours', value: Math.max(0, (pr.bets || 0) - (pr.won || 0) - (pr.lost || 0)), color: '#9AA3AA' }], scN(pr.bets), 'pronostics') : scEmpty('Aucun pronostic')) + '</div>';
+  }
+  function scRender(){
+    const d = SC.data, body = byId('statsBody'); if (!d) return;
+    const tabs = [['overview', '🏆 Vue d\'ensemble'], ['duel', '⚔️ Matchs 1v1'], ['collection', '🃏 Collection']].concat(d.me ? [['economy', '💰 Économie'], ['activity', '📦 Packs et activité']] : []).concat([['modes', '🎯 Autres modes']]);
+    if (!tabs.some(t => t[0] === SC.tab)) SC.tab = 'overview';
+    const scopes = [['season', 'Saison'], ['30d', '30 jours'], ['all', 'Tout']];
+    const F = { overview: scOverview, duel: scDuel, collection: scCollection, economy: scEconomy, activity: scActivity, modes: scModes }[SC.tab];
+    let inner; try { inner = F(d); } catch (e) { inner = scEmpty('Impossible d\'afficher cette partie'); }
+    body.innerHTML = '<div class="sc-top"><div class="sc-pills">' + scopes.map(s => '<button type="button" data-scope="' + s[0] + '" class="' + (SC.scope === s[0] ? 'on' : '') + '">' + s[1] + '</button>').join('') + '</div>' +
+      '<span class="sc-note" style="margin:0">' + (SC.scope === 'season' ? 'Saison ' + scE(d.season_label) : SC.scope === '30d' ? '30 derniers jours' : 'Depuis le début') + '</span></div>' +
+      '<div class="sc-tabs">' + tabs.map(t => '<button type="button" data-tab="' + t[0] + '" class="' + (SC.tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>').join('') + '</div>' +
+      (!d.me && SC.tab === 'overview' ? '<p class="sc-priv">🔒 Ses crédits, son activité et le détail de ses matchs 1v1 restent privés.</p>' : '') + inner;
+  }
+  async function scLoad(){
+    const body = byId('statsBody');
+    try { SC.data = await api('/users/' + encodeURIComponent(SC.pseudo) + '/stats-center?scope=' + SC.scope); }
+    catch (e) { body.innerHTML = scEmpty(escapeHtml(e.message)); return; }
+    scRender();
+  }
+  function openStatsCenter(pseudo){
+    SC.pseudo = pseudo; SC.data = null; SC.tab = 'overview';
+    const mine = meInfo && meInfo.pseudo === pseudo;
+    byId('statsTitle').textContent = mine ? '📈 Mes statistiques' : '📈 Statistiques de ' + pseudo;
+    byId('statsBody').innerHTML = scEmpty('Chargement…'); byId('statsModal').style.display = 'flex';
+    scLoad();
+  }
+  byId('statsBody').addEventListener('click', e => {
+    const sc = e.target.closest('[data-scope]'); if (sc) { if (SC.scope !== sc.dataset.scope) { SC.scope = sc.dataset.scope; scLoad(); } return; }
+    const tb = e.target.closest('[data-tab]'); if (tb) { SC.tab = tb.dataset.tab; scRender(); byId('statsBody').scrollTop = 0; return; }
+  });
+  const scTipShow = e => {
+    const t = e.target.closest('[data-tip]'); if (!t) return;
+    const card = t.closest('.sc-card'); const cap = card && card.querySelector('.sc-cap'); if (!cap) return;
+    cap.textContent = t.getAttribute('data-tip'); cap.classList.add('on');
+  };
+  byId('statsBody').addEventListener('mouseover', scTipShow);
+  byId('statsBody').addEventListener('click', scTipShow);
+  byId('statsBody').addEventListener('mouseout', e => { const card = e.target.closest('.sc-card'); if (card && !card.contains(e.relatedTarget)) { const cap = card.querySelector('.sc-cap'); if (cap) { cap.textContent = cap.dataset.def; cap.classList.remove('on'); } } });
+  byId('statsClose').addEventListener('click', () => { byId('statsModal').style.display = 'none'; });
+  byId('statsModal').addEventListener('click', e => { if (e.target.id === 'statsModal') byId('statsModal').style.display = 'none'; });
 
   // ---------- Historique des crédits (toucher ses crédits en haut du site) : visible par moi seul ----------
   let creditsKind = 'all', creditsItems = [], creditsMore = false;
