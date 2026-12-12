@@ -80,7 +80,7 @@ class MotmBallot(Base):
 
 
 class MotmPoint(Base):
-    """Points de CHAQUE joueur voté d'un vote clôturé (podium ou non). Jamais publiés en dehors du podium."""
+    """Points de CHAQUE joueur voté d'un vote clôturé (podium ou non). Par vote, seul le podium est publié ; leur total sur la saison est public depuis le 11/12/2026 (public_season)."""
     __tablename__ = "motm_points"
     id = Column(Integer, primary_key=True, autoincrement=True)
     vote_id = Column(String, nullable=False, index=True)
@@ -93,7 +93,7 @@ class MotmPoint(Base):
 
 
 class MotmSeason(Base):
-    """Saison des votes (privée) : son classement n'est visible que par l'administrateur."""
+    """Saison des votes : son classement total (votes clôturés) est montré à tous dans l'onglet Actualité depuis le 11/12/2026 (public_season)."""
     __tablename__ = "motm_seasons"
     id = Column(String, primary_key=True, default=gen_id)
     name = Column(String, nullable=False)
@@ -321,7 +321,21 @@ def motm_state(user=Depends(optional_user), db: Session = Depends(get_db)):
     current = db.query(MotmVote).filter(MotmVote.status == "open").order_by(MotmVote.closes_at).all()
     past = (db.query(MotmVote).filter(MotmVote.status.in_(("closed", "no_result"))).order_by(MotmVote.closed_at.desc()).limit(HISTORY).all())
     return {"now": t.isoformat(), "min_ballots": MIN_BULLETINS, "points": list(POINTS),
-            "current": [public_view(db, v, user) for v in current], "history": [public_view(db, v, user) for v in past]}
+            "current": [public_view(db, v, user) for v in current], "history": [public_view(db, v, user) for v in past],
+            "season": public_season(db)}
+
+
+def public_season(db: Session):
+    """Classement total de la saison des votes, montré à tous dans l'onglet Actualité (branche motm-classement-saison, 11/12/2026,
+    demandé par Théo ; avant, seul l'admin le voyait). La saison ouverte du jour, sinon la dernière créée. Seuls les votes CLÔTURÉS
+    comptent (jamais les points d'un vote en cours). Aucun bonus ni carte : un simple classement. None s'il n'y a aucune saison."""
+    s = current_season(db, now().strftime("%Y-%m-%d")) or db.query(MotmSeason).order_by(MotmSeason.created_at.desc()).first()
+    if s is None:
+        return None
+    out = _season_out(db, s)
+    photos = {p.name: p.photo_url for p in db.query(Player).filter(Player.name.in_([r["player"] for r in out["ranking"]])).all()} if out["ranking"] else {}
+    return {"name": s.name, "starts": s.starts, "ends": s.ends, "status": s.status, "votes": out["votes"],
+            "ranking": [{**r, "photo_url": photos.get(r["player"])} for r in out["ranking"]]}
 
 
 class BallotRequest(BaseModel):
