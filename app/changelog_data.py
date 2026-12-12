@@ -8,6 +8,8 @@ Ces textes sont publics : rien d'interne ni de réservé à l'administration.
 """
 
 ENTRIES = [
+    {"id": "2026-12-club-15000-20000", "date": "2026-12-13", "category": "économie", "title": "🎯 Objectif du club : deux nouveaux paliers !",
+     "text": "À 15 000 packs ouverts par le club dans le mois, tout le monde reçoit un pack légendaire, et à 20 000 un pack Art avec une carte Art garantie."},
     {"id": "2026-12-nouveaux-succes", "date": "2026-12-11", "category": "autre", "title": "🏅 De nouveaux succès !",
      "text": "8 nouveaux succès (Art, tickets à gratter, calendrier de l'avent, pièce cachée, draft, chat, parrainage, divisions) et de nouveaux paliers pour ceux que beaucoup d'entre vous avaient finis, dont un niveau Mythique. Rien n'est retiré : les niveaux déjà gagnés restent."},
     {"id": "2026-12-art-completion", "date": "2026-12-11", "category": "cartes", "title": "🎨 Les Art comptent dans la complétion du jeu",

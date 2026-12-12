@@ -54,7 +54,9 @@ FREE_REWARDS = {1: {"credits": 10}, 4: {"pack": "classique"}, 7: {"credits": 20}
 # 5 paliers de plus jusqu'à 10 000 packs, le dernier donne un pack ultra et 50 crédits à tous (et les autocollants du club).
 CLUB_TIERS = [(500, {"credits": 10}), (1000, {"pack": "classique"}), (1500, {"credits": 20}), (2000, {"pack": "rare"}), (3000, {"pack": "rare", "credits": 30}),
               (4000, {"pack": "classique", "credits": 20}), (5000, {"pack": "rare"}), (6500, {"credits": 40}), (8000, {"pack": "rare", "credits": 30}),
-              (10000, {"pack": "ultra", "credits": 50})]
+              (10000, {"pack": "ultra", "credits": 50}),
+              (15000, {"pack": "legendaire"}), (20000, {"art_pack": 1})]      # (branche club-paliers-art, 13/12/2026, demandé par Théo : pack légendaire, puis pack Art)
+CLUB_STICKER_TIER = 9                                     # les autocollants du club restent au palier 10 000 (index 9), même avec les paliers ajoutés après
 
 
 def item_id(theme: str, n) -> str:
@@ -121,9 +123,10 @@ def free_reward(theme_id: str, level: int):
 def reward_label(r: dict, theme_id: str) -> str:
     parts = []
     if r.get("credits"): parts.append("%d crédits" % r["credits"])
-    if r.get("pack"): parts.append("1 pack %s" % r["pack"])
+    if r.get("pack"): parts.append("1 pack %s" % {"legendaire": "légendaire", "epique": "épique"}.get(r["pack"], r["pack"]))
     if r.get("edition_pack"): parts.append("pack d'édition limitée (%d cartes)" % r["edition_pack"])
     if r.get("pass_card"): parts.append("carte exclusive du Pass")
+    if r.get("art_pack"): parts.append("1 pack Art (une carte Art garantie)")
     if r.get("item") and r["item"] in ITEMS: it = ITEMS[r["item"]]; parts.append("%s %s : %s" % (it["emoji"], KIND_LABELS[it["kind"]].lower(), it["name"]))
     return " + ".join(parts)
 

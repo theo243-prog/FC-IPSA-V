@@ -403,6 +403,8 @@ def open_pack(
             raise HTTPException(status_code=400, detail="Ce pack n'est pas encore disponible : aucune carte de cette rareté n'existe cette saison")
         if str(e) == "edition_empty":
             raise HTTPException(status_code=400, detail="Cette édition n'a plus aucune carte : ton pack d'édition est remplacé par un pack rare (dans ta réserve)")
+        if str(e) == "art_empty":
+            raise HTTPException(status_code=400, detail="Aucune carte Art n'est disponible : ton pack Art est remplacé par un pack ultra (dans ta réserve)")
         if str(e) == "unknown_pack":
             raise HTTPException(status_code=400, detail="Type de pack inconnu")
         raise HTTPException(status_code=400, detail="Aucun pack disponible pour le moment")
