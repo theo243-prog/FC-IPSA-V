@@ -40,7 +40,7 @@ ok(L[5]["premium"].get("pack") == "classique" and L[10]["premium"].get("pack") =
 ok(sum(P.PREMIUM_EXTRAS.get(n, {}).get("credits", 0) for n in range(1, 31)) == 200 and sum(P.FREE_REWARDS.get(n, {}).get("credits", 0) for n in range(1, 31)) == 110
    and [P.FREE_REWARDS.get(n, {}).get("pack") for n in range(1, 31)].count("classique") == 6, "Pass plus généreux : Premium 200 crédits, gratuit 110 crédits et 6 packs classiques + 1 rare")
 ok(L[1]["free"]["credits"] == 10 and L[4]["free"]["pack"] == "classique" and L[10]["free"]["item"] == "pass-halloween-f10" and L[2]["free"] is None and L[30]["free"]["item"] == "pass-halloween-f30", "piste gratuite : modeste (crédits, packs classiques, 3 objets sur la saison)")
-ok([t["goal"] for t in cur["club"]["tiers"]] == [500, 1000, 1500, 2000, 3000, 4000, 5000, 6500, 8000, 10000] and cur["club"]["packs"] == 0, "objectif du club : 10 paliers (500 à 10 000 packs ouverts), compteur à 0")
+ok([t["goal"] for t in cur["club"]["tiers"]] == [500, 1000, 1500, 2000, 3000, 4000, 5000, 6500, 8000, 10000, 15000, 20000] and cur["club"]["packs"] == 0, "objectif du club : 12 paliers (500 à 20 000 packs ouverts), compteur à 0")
 
 print("2) LES POINTS ET LE DÉBLOCAGE JOUR PAR JOUR")
 ok(grant("p1", 150).status_code == 200 and st("p1")["current"]["level"] == 1 and st("p1")["current"]["waiting_for_day"] is False, "le 1er : 150 points = niveau 1 (les 50 points en plus ne sont pas perdus)")
@@ -133,8 +133,8 @@ ok(claim("p2", "club", 0).status_code == 400, "réclamer deux fois : refusé")
 c.post("/admin/pass-club", json={"packs": 2500}, headers=A); r = claim("p2", "club", 4); ok(r.status_code == 200 and r.json()["reward"]["pack"] == "rare" and r.json()["reward"].get("credits") == 30 and "item" not in r.json()["reward"], "palier 3000 : un pack rare et 30 crédits (plus les autocollants)")
 c.post("/admin/pass-club", json={"packs": 7000}, headers=A); u0 = U("p2").pack_state.ultra_pack_tokens; b2 = U("p2").credits; r = claim("p2", "club", 9)
 ok(r.status_code == 200 and r.json()["reward"]["pack"] == "ultra" and r.json()["reward"]["credits"] == 50 and r.json()["reward"]["item"]["id"] == "pass-club-stickers" and U("p2").pack_state.ultra_pack_tokens == u0 + 1 and U("p2").credits == b2 + 50,
-   "dernier palier (10 000 packs) : un pack ultra, 50 crédits et les autocollants collectifs")
-ok(c.post("/admin/pass-club", json={"goals": [500, 400, 1, 2, 3, 4, 5, 6, 7, 8]}, headers=A).status_code == 422 and c.post("/admin/pass-club", json={"goals": [100, 200, 300, 400, 500, 600, 700, 800, 900, 1000]}, headers=A).status_code == 200 and [t["goal"] for t in st("p2")["current"]["club"]["tiers"]] == [100, 200, 300, 400, 500, 600, 700, 800, 900, 1000], "(admin) régler les paliers : croissants obligatoires ; nouveaux paliers pris en compte")
+   "palier 10 000 packs : un pack ultra, 50 crédits et les autocollants collectifs")
+ok(c.post("/admin/pass-club", json={"goals": [500, 400, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]}, headers=A).status_code == 422 and c.post("/admin/pass-club", json={"goals": [100, 200, 300, 400, 500, 600, 700, 800, 900, 1000, 1100, 1200]}, headers=A).status_code == 200 and [t["goal"] for t in st("p2")["current"]["club"]["tiers"]] == [100, 200, 300, 400, 500, 600, 700, 800, 900, 1000, 1100, 1200], "(admin) régler les paliers : croissants obligatoires ; nouveaux paliers pris en compte")
 c.post("/admin/pass-club", json={"goals": [g for g, _ in P.CLUB_TIERS]}, headers=A)
 
 print("9) LE RATTRAPAGE (7 jours après la fin du mois)")

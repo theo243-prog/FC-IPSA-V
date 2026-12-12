@@ -3555,7 +3555,7 @@
   }
 
   // ---------- Numéro de version : « Site » (cette page) et « Serveur » doivent afficher le MÊME numéro ----------
-  const SITE_VERSION = '2026.12.11.7';
+  const SITE_VERSION = '2026.12.13.1';
   (async function showVersions(){
     const el = document.getElementById('siteVersionText'); if (!el) return;
     let srv = null; try { srv = (await (await fetch(API_BASE + '/version')).json()).version; } catch(e) { srv = null; }
@@ -4298,7 +4298,8 @@
     try {
       const r = await api('/pass/claim', { method: 'POST', body: JSON.stringify({ season, track: btn.dataset.track, level: parseInt(btn.dataset.level, 10) }) });
       const g = r.reward, parts = [];
-      if (g.credits) parts.push('💰 <b>+' + g.credits + ' crédits</b>'); if (g.pack) parts.push('📦 un <b>pack ' + escapeHtml(g.pack) + '</b> (dans tes packs bonus)');
+      if (g.credits) parts.push('💰 <b>+' + g.credits + ' crédits</b>'); if (g.pack) parts.push('📦 un <b>' + escapeHtml(PACK_LABELS[g.pack] || 'pack ' + g.pack) + '</b> (dans tes packs bonus)');
+      if (g.art_pack) parts.push('🎨 un <b>pack Art</b> (une carte Art garantie) : ouvre-le dans l\'onglet Packs !');
       if (g.item) parts.push(g.item.emoji + ' <b>' + escapeHtml(g.item.name) + '</b> (à équiper dans « 🎨 Mes objets »)');
       if (g.pass_card) parts.push('🎴 la <b>carte exclusive du Pass</b> : ' + escapeHtml(g.pass_card.player_name));
       if (g.edition_pack) parts.push(g.edition_pack.pack_id ? '🃏 un <b>pack d\'édition ' + escapeHtml(tierLabel(g.edition_pack.edition)) + '</b> (' + g.edition_pack.size + ' cartes) : ouvre-le dans l\'onglet Packs !'
@@ -4316,6 +4317,7 @@
       if (s.credits) parts.push('💰 <b>+' + s.credits + ' crédits</b>');
       Object.entries(s.packs).forEach(([t, n]) => parts.push('📦 <b>' + n + ' pack' + (n > 1 ? 's' : '') + ' ' + escapeHtml(t) + '</b> (dans tes packs bonus)'));
       if (s.fallback_rare_packs) parts.push('📦 <b>' + s.fallback_rare_packs + ' pack(s) rare(s)</b> (à la place des packs d\'édition limitée)');
+      if (s.art_packs) parts.push('🎨 <b>' + s.art_packs + ' pack' + (s.art_packs > 1 ? 's' : '') + ' Art</b> (une carte Art garantie) : ouvre-le dans l\'onglet Packs !');
       (s.edition_packs || []).forEach(p => parts.push('🃏 un <b>pack d\'édition ' + escapeHtml(tierLabel(p.edition)) + '</b> (' + p.size + ' cartes) : ouvre-le dans l\'onglet Packs !'));
       if (s.edition_cards.length) parts.push('🃏 <b>cartes d\'édition limitée</b> : ' + s.edition_cards.map(c => escapeHtml(c.player_name)).join(', '));
       s.pass_cards.forEach(c => parts.push('🎴 la <b>carte exclusive du Pass</b> : ' + escapeHtml(c.player_name)));
@@ -4675,7 +4677,7 @@
     (meInfo.edition_packs || []).forEach(p => {                 // packs d'édition limitée gagnés dans le Pass Premium : un bouton par pack
       const btn = document.createElement('button');
       btn.className = 'btn-secondary';
-      btn.textContent = '🃏 Ouvrir le pack d\'édition ' + tierLabel(p.edition) + ' (' + p.size + ' cartes)';
+      btn.textContent = p.edition === 'art' ? '🎨 Ouvrir le pack Art (une carte Art garantie)' : '🃏 Ouvrir le pack d\'édition ' + tierLabel(p.edition) + ' (' + p.size + ' cartes)';
       btn.disabled = opening;
       btn.addEventListener('click', () => openPack('edition', p.id));
       root.appendChild(btn);

@@ -22,6 +22,10 @@ from .models import Card, OwnedCard, Tier, User, gen_id
 from . import game_logic
 
 RNG = random.Random()                                        # (remplaçable dans les tests)
+# Pack Art (branche club-paliers-art, 13/12/2026, demandé par Théo) : récompense du palier 20 000 de l'objectif du club, rangé dans la même
+# réserve avec `edition` = ART : 1 carte Art garantie (de préférence une que le joueur n'a pas) + 2 cartes aux chances du pack classique
+# + des crédits comme un pack. Sans aucune carte Art au moment de l'ouverture (ou sans accès aux Art) : un pack ultra à la place.
+ART, ART_SIZE = "art", 3
 
 
 class OwnedEditionPack(Base):
@@ -61,6 +65,8 @@ def open_for_user(db: Session, user: User, pack_id: Optional[str]) -> dict:
     row = db.query(OwnedEditionPack).filter_by(id=pack_id or "", user_id=user.id).with_for_update().first()
     if row is None:
         raise ValueError("no_pack_available")
+    if row.edition == ART:
+        return _open_art(db, user, row)
     cards = _cards(db, row.edition)
     db.delete(row)
     if not cards:                                            # l'édition n'a plus de carte : un pack rare à la place
@@ -81,6 +87,37 @@ def open_for_user(db: Session, user: User, pack_id: Optional[str]) -> dict:
         o.quantity += 1
     db.commit()
     return {"credits_won": 0, "cards_won": won, "new_flags": new_flags, "crafted": [], "source": "pass", "pack_type": "edition"}
+
+
+def _open_art(db: Session, user: User, row: OwnedEditionPack) -> dict:
+    """Ouvre un pack Art : la carte Art garantie, puis ART_SIZE - 1 cartes aux chances du pack classique (toutes différentes), et des crédits."""
+    from . import art_cards, credit_log
+    arts = art_cards.pool(db) if art_cards.allowed(db, user) else []
+    db.delete(row)
+    if not arts:                                             # aucune carte Art : un pack ultra à la place
+        ps = user.pack_state; ps.ultra_pack_tokens = (getattr(ps, "ultra_pack_tokens", 0) or 0) + 1
+        db.commit()
+        raise ValueError("art_empty")
+    owned = {o.card_id for o in db.query(OwnedCard).filter(OwnedCard.user_id == user.id, OwnedCard.quantity > 0).all()}
+    fresh = [c for c in arts if c.id not in owned]
+    art = RNG.choice(fresh or arts)
+    won, taken = [art], {art.id}
+    counts = game_logic.tier_card_counts(db)
+    weights = game_logic.pack_weights(db, counts, game_logic.TIER_WEIGHTS, "classique", user)
+    for _ in range(ART_SIZE - 1):
+        c = game_logic._draw_distinct_card(db, game_logic._roll_weighted(weights), weights, taken)
+        taken.add(c.id); won.append(c)
+    credits_won = int(game_logic._roll_weighted(game_logic.CREDIT_WEIGHTS))
+    credit_log.add(user, credits_won, "Crédits d'un pack", "Pack Art")
+    new_flags = []
+    for c in won:
+        o = game_logic.get_or_create_owned(db, user, c)
+        new_flags.append(o.quantity == 0)
+        o.quantity += 1
+    art_cards.record(db, user, [art], "art")
+    mixed = list(zip(won, new_flags)); RNG.shuffle(mixed)      # l'Art n'arrive pas toujours en premier
+    db.commit()
+    return {"credits_won": credits_won, "cards_won": [c for c, _ in mixed], "new_flags": [f for _, f in mixed], "crafted": [], "source": "pass", "pack_type": "edition"}
 
 
 def on_user_deleted(db: Session, user_id: str) -> None:

@@ -191,7 +191,10 @@ def club_goals(db: Session) -> list:
         goals = json.loads(row.value) if row is not None else None
     except ValueError:
         goals = None
-    return goals if goals and len(goals) == len(P.CLUB_TIERS) else [g for g, _ in P.CLUB_TIERS]
+    default = [g for g, _ in P.CLUB_TIERS]
+    if goals and len(goals) < len(default) and all(d > goals[-1] for d in default[len(goals):]):
+        goals = list(goals) + default[len(goals):]            # paliers réglés à la main avant l'ajout des paliers 15 000 / 20 000 : ceux du code complètent
+    return goals if goals and len(goals) == len(P.CLUB_TIERS) else default
 
 
 def _progress(db: Session, user_id: str, key: str, create: bool = False):
@@ -315,6 +318,11 @@ def _grant(db: Session, user: User, season: str, reward: dict, theme_id: str) ->
         out["edition_pack"] = _edition_pack(db, user, theme_id, int(reward["edition_pack"]), season)
     if reward.get("pass_card"):
         c = pass_card(db, season, theme_id); o = game_logic.get_or_create_owned(db, user, c); o.quantity = max(o.quantity, 1); out["pass_card"] = card_out(c)
+    if reward.get("art_pack"):                               # pack Art (palier 20 000 de l'objectif du club) : rangé dans la réserve, ouvert avec l'animation
+        from . import edition_packs
+        for _ in range(int(reward["art_pack"])):
+            edition_packs.grant(db, user, edition_packs.ART, edition_packs.ART_SIZE, season)
+        out["art_pack"] = int(reward["art_pack"])
     if reward.get("item"):
         out["item"] = P.ITEMS[reward["item"]]
     return out
@@ -348,7 +356,7 @@ def season_out(db: Session, user: User, key: str, now: datetime) -> dict:
 
 def club_out(db: Session, user: User, key: str, claims: set) -> dict:
     goals = club_goals(db); row = db.get(ClubGoal, key); packs = row.packs if row else 0
-    return {"packs": packs, "tiers": [{"index": i, "goal": g, "reward": P.CLUB_TIERS[i][1], "label": P.reward_label({**P.CLUB_TIERS[i][1], **({"item": P.CLUB_STICKER["id"]} if i == len(goals) - 1 else {})}, ""),
+    return {"packs": packs, "tiers": [{"index": i, "goal": g, "reward": P.CLUB_TIERS[i][1], "label": P.reward_label({**P.CLUB_TIERS[i][1], **({"item": P.CLUB_STICKER["id"]} if i == P.CLUB_STICKER_TIER else {})}, ""),
                                        "reached": packs >= g, "claimed": "c%d" % i in claims} for i, g in enumerate(goals)]}
 
 
@@ -398,7 +406,7 @@ def _claim_one(db: Session, user: User, key: str, track: str, level_or_tier: int
         if (cg.packs if cg else 0) < goals[i]: raise HTTPException(status_code=400, detail="L'objectif du club n'est pas encore atteint pour ce palier")
         ck = "c%d" % i
         if ck in claims: raise HTTPException(status_code=400, detail="Tu as déjà récupéré ce palier")
-        reward = dict(P.CLUB_TIERS[i][1]); item = P.CLUB_STICKER["id"] if i == len(goals) - 1 else None
+        reward = dict(P.CLUB_TIERS[i][1]); item = P.CLUB_STICKER["id"] if i == P.CLUB_STICKER_TIER else None
         if item: reward["item"] = item
     else:
         lv = level_or_tier
@@ -437,13 +445,14 @@ def claim_all(payload: ClaimAllRequest, user: User = Depends(get_current_user), 
     if not done:
         raise HTTPException(status_code=400, detail="Rien à récupérer pour le moment")
     db.commit()
-    summary = {"credits": 0, "packs": {}, "items": [], "pass_cards": [], "edition_cards": [], "edition_packs": [], "fallback_rare_packs": 0}
+    summary = {"credits": 0, "packs": {}, "items": [], "pass_cards": [], "edition_cards": [], "edition_packs": [], "fallback_rare_packs": 0, "art_packs": 0}
     for d in done:
         g = d["reward"]
         summary["credits"] += g.get("credits", 0)
         if g.get("pack"): summary["packs"][g["pack"]] = summary["packs"].get(g["pack"], 0) + 1
         if g.get("item"): summary["items"].append(g["item"])
         if g.get("pass_card"): summary["pass_cards"].append(g["pass_card"])
+        summary["art_packs"] += g.get("art_pack", 0)
         if g.get("edition_pack"):
             summary["edition_cards"] += g["edition_pack"].get("cards", [])          # (anciennes récupérations : cartes données directement)
             if g["edition_pack"].get("pack_id"):
