@@ -1382,6 +1382,7 @@
   .sc-heat div{border-radius:4px;background:var(--bg-elevated);cursor:pointer;}
   .sc-empty{font-size:13px;color:var(--text-muted);text-align:center;padding:18px 6px;}
   .sc-note{font-size:12px;color:var(--text-muted);margin:4px 0 10px;}
+  .motm-season{width:100%;font-size:13px;margin:4px 0 8px;} .motm-season td:nth-child(2){text-align:left;} .motm-season tr:nth-child(-n+3) td{font-weight:600;}
   .sc-radar-help{margin-top:8px;text-align:left;}
   .sc-radar-help details{border-top:1px solid var(--border, rgba(0,0,0,.08));padding:6px 2px;}
   .sc-radar-help summary{cursor:pointer;display:flex;justify-content:space-between;align-items:center;font-size:13px;list-style:none;}
@@ -3554,7 +3555,7 @@
   }
 
   // ---------- Numéro de version : « Site » (cette page) et « Serveur » doivent afficher le MÊME numéro ----------
-  const SITE_VERSION = '2026.12.11.6';
+  const SITE_VERSION = '2026.12.11.7';
   (async function showVersions(){
     const el = document.getElementById('siteVersionText'); if (!el) return;
     let srv = null; try { srv = (await (await fetch(API_BASE + '/version')).json()).version; } catch(e) { srv = null; }
@@ -4028,8 +4029,21 @@
                         : '<div class="motm-old">' + escapeHtml(v.date.split('-').reverse().join('/')) + ' · ' + escapeHtml(v.match) + ' : ' + (v.status === 'no_result' ? 'pas assez de votes' : MEDALS[0] + ' <b>' + escapeHtml(v.podium[0].player) + '</b> (' + v.podium[0].points + ' pts)') + '</div>';
       });
     }
+    const se = d.season;                                  // classement total de la saison des votes (votes clôturés seulement)
+    if (se && se.ranking && se.ranking.length) {
+      const fr = s => s ? s.split('-').reverse().join('/') : '';
+      const rows = se.ranking.map((r, i) => '<tr' + (i >= 10 ? ' class="motm-more" hidden' : '') + '><td>' + (i < 3 ? MEDALS[i] : r.rank) + '</td><td><b>' + escapeHtml(r.player) + '</b></td>' +
+        '<td class="num"><b>' + r.points + '</b></td><td class="num">' + r.firsts + '</td><td class="num">' + r.seconds + '</td><td class="num">' + r.thirds + '</td><td class="num">' + r.votes + '</td></tr>').join('');
+      html += '<div class="prono-sub">🏆 Classement « ' + escapeHtml(se.name) + ' »</div>' +
+        '<p class="motm-meta">Total des points de tous les votes ' + (se.status === 'closed' ? 'de la saison (terminée)' : 'déjà clôturés') + ' du ' + fr(se.starts) + ' au ' + fr(se.ends) + ' · ' + se.votes + ' vote' + (se.votes > 1 ? 's' : '') +
+        '. 1er d\'un bulletin = ' + d.points[0] + ' pts, 2e = ' + d.points[1] + ', 3e = ' + d.points[2] + '.</p>' +
+        '<div style="overflow-x:auto;"><table class="duel-table motm-season"><thead><tr><th></th><th>Joueur</th><th title="Points">Pts</th><th title="Fois 1er d\'un bulletin">🥇</th><th title="Fois 2e">🥈</th><th title="Fois 3e">🥉</th><th title="Votes où il a reçu des points">Votes</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+        (se.ranking.length > 10 ? '<button type="button" class="btn-small motm-all">Voir les ' + se.ranking.length + ' joueurs</button>' : '');
+    }
     if (!html) html = '<div class="empty-state">Aucun vote pour l\'instant. Après chaque match officiel, vous avez 24 h pour élire l\'homme du match.</div>';
     root.innerHTML = html;
+    const all = root.querySelector('.motm-all');
+    if (all) all.addEventListener('click', () => { root.querySelectorAll('.motm-more').forEach(tr => { tr.hidden = false; }); all.remove(); });
     root.querySelectorAll('.motm-vote[data-vote]').forEach(box => {
       const vid = box.dataset.vote;
       box.querySelectorAll('.motm-p').forEach(b => b.addEventListener('click', () => {

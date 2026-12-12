@@ -162,7 +162,8 @@ ok(sv["ranking"][0]["player"] == "Léo" and sv["ranking"][0]["points"] == 17, "L
 pv = c.post("/admin/motm-season-attach", json={"season_id": sid}, headers=A).json()
 ok(pv["dry_run"] and pv["count"] >= 1 and pv["votes"] == 2 and all(a["vote_id"] not in (vs1, vs2) for a in pv["attached"]), "votes oubliés : l'aperçu liste les votes fermés avant la création de la saison (%d), rien ne change" % pv["count"])
 ok(c.get("/admin/motm-season", params={"season_id": sid}, headers=A).json()["votes"] == 2, "après l'aperçu, la saison compte toujours 2 votes")
-ok(c.get("/admin/motm-season").status_code == 403 and "Saison test" not in c.get("/motm", headers=H["v1"]).text and "season" not in c.get("/motm").text, "classement de la saison : jamais visible des joueurs")
+ok(c.get("/admin/motm-season").status_code == 403, "commandes de la saison : réservées à l'admin")
+ok((c.get("/motm").json().get("season") or {}).get("votes") == 2, "classement total de la saison : visible de tous dans l'onglet Actualité depuis le 11/12/2026 (avant : jamais)")
 cl = c.post("/admin/motm-season-close", json={"season_id": sid}, headers=A).json()
 ok(cl["status"] == "ok" and [r["player"] for r in cl["podium"]] == ["Léo", "Tom", "Nathan"] and cl["annonce_privee"][0].startswith("homme de la saison : Léo"), "clôture : classement figé, homme de la saison, 2e et 3e montrés à l'admin")
 msgs = c.get("/chat", params={"limit": 200}, headers=H["v1"]).json()["messages"]
