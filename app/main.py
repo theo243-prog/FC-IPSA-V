@@ -22,6 +22,7 @@ from .database import Base, engine, get_db, SessionLocal
 from . import game_logic, duel_engine, schemas, schemas_social, weekly, push, schema_upgrades, missions, profiles, challenges, offers, seasons, version, admin_page, welcome, sessions, collection_tools, admin_tools, avatars, cosmetics, chat, swaps, prono, tournament, battlepass, backup, events, auctions, referral, minigame, club, first_steps, shop_cosmetics, motm, card_levels, fatigue, inbox, changelog, ownership, numbered, club_auctions, tactic_trends, player_packs, shop_sounds, draft, duel_stats, features, pantheon, communaute, secret_achievements, dupe_upgrade, fatigue_gel, poppers, advent, all_cards as every_card, rename_player, edition_packs, draft_week, collection_bonus, presence, credit_log, divisions, photo_renames, admin_attempts, match_lineups, art_cards, loup, hidden_coin, scratch, art_survey, comeback
 from . import stats_center                    # centre de stats du profil (graphes)
 from . import suspensions                     # suspensions en 1v1 après un carton dans un vrai match
+from . import banque                          # banque des joueurs : pot commun, prêts avec intérêts (en essai)
 from sqlalchemy import or_, func
 from .models import (User, Card, Player, OwnedCard, PackState, Listing, Tier, Match, MatchGoal, MatchAssist,
                      Team, TeamSlot, Duel, MatchProposal, UpcomingMatch, MatchMoment, JobRun, PushSubscription, NotifPref, NotifState, PushOutbox, AppSetting, CardUsage)
@@ -68,6 +69,7 @@ app.include_router(rename_player.router)        # admin : renommer une personne 
 app.include_router(every_card.router)            # admin : comptes qui ont d'office toutes les cartes du jeu
 app.include_router(loup.router)                 # le Loup : pleines lunes, hurlements (admin)
 app.include_router(advent.router)               # calendrier de l'avent : une case par jour du 1er au 25 décembre
+app.include_router(banque.router)               # banque des joueurs : prêter au pot commun, emprunter (en essai)
 app.include_router(poppers.router)              # poppers au shop : une personne remise à 100 % de forme (100 crédits, 1 achat par jour)
 app.include_router(fatigue_gel.router)          # gel de fatigue au shop : 5 matchs 1v1 sans fatigue (50 crédits, le prix double à chaque achat du jour)
 app.include_router(features.router)             # fonctions en essai : cachées aux joueurs sauf aux comptes choisis, sorties ensemble
@@ -287,6 +289,7 @@ def me(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
             "ultra_progress": duel_engine.ultra_progress(db, user),  # barre de l'onglet 1v1 : matchs du jour vers le prochain pack ultra
             "fatigue_gel": fatigue_gel.state(db, user),            # gel de fatigue : matchs 1v1 sans fatigue restants, prix du prochain achat
             "poppers": poppers.state(db, user),                    # poppers : en réserve, achat du jour possible (forme à 100 %)
+            "bank": banque.me_state(db, user),                     # banque : prêt en cours (None sans accès)
             "advent": _safe_advent(db, user),                      # calendrier de l'avent : cases, case du jour, rattrapage
             "loup": _safe_loup(db),                                # nuits de pleine lune du Loup (aujourd'hui, demain, la prochaine)
             "coin": _safe_coin(db),                                # pièce cachée du jour (empreinte de la cachette, valeur, trouvée par…)
@@ -324,6 +327,7 @@ def me(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
             "ultra_progress": duel_engine.ultra_progress(db, user),  # barre de l'onglet 1v1 : matchs du jour vers le prochain pack ultra
             "fatigue_gel": fatigue_gel.state(db, user),            # gel de fatigue : matchs 1v1 sans fatigue restants, prix du prochain achat
             "poppers": poppers.state(db, user),                    # poppers : en réserve, achat du jour possible (forme à 100 %)
+            "bank": banque.me_state(db, user),                     # banque : prêt en cours (None sans accès)
             "advent": _safe_advent(db, user),                      # calendrier de l'avent : cases, case du jour, rattrapage
             "loup": _safe_loup(db),                                # nuits de pleine lune du Loup (aujourd'hui, demain, la prochaine)
             "coin": _safe_coin(db),                                # pièce cachée du jour (empreinte de la cachette, valeur, trouvée par…)
@@ -1149,6 +1153,7 @@ def admin_delete_user(payload: schemas.AdminDeleteUserRequest, db: Session = Dep
     fatigue.on_user_deleted(db, user.id)                                                  # la forme de ses cartes
     player_packs.on_user_deleted(db, user.id)                                             # ses packs joueur pas encore ouverts
     edition_packs.on_user_deleted(db, user.id)
+    banque.on_user_deleted(db, user.id)                                                   # banque : sa dette devient une perte partagée, sa part sort du pot
     collection_bonus.on_user_deleted(db, user.id)                                         # ses récompenses secrètes (une Couronne redevient libre)                                            # ses packs d'édition du Pass pas encore ouverts
     tactic_trends.on_user_deleted(db, user.id)                                            # ses tendances de tactiques
     inbox.on_user_deleted(db, user.id)                                                    # ses notifications du site
@@ -2407,6 +2412,7 @@ def _background_tick():
     _tick(communaute.tick)                  # cartes de la communauté : résultat du vote du jour (20 h)
     _tick(draft.tick)                       # mode draft : parties abandonnées, tours écoulés
     _tick(draft_week.tick)                  # semaine draft du mois : tirage, annonce 48 h avant, ouverture, podium à la fermeture
+    _tick(banque.tick)                      # banque des joueurs : échéances des prêts (dette), rappels
     _tick(credit_log.tick)                  # historique des crédits : lignes de plus de 90 jours effacées
     _tick(backup.tick)                      # sauvegarde automatique (une fois par jour, à partir de 4h)
     _tick(battlepass.tick)                  # étoiles du Pass de la saison qui vient de finir

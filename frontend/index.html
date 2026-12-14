@@ -284,6 +284,13 @@
   @keyframes shopHoloRing{0%,100%{box-shadow:0 0 0 3px #fff,0 0 0 6px #FF6FC4,0 0 16px 5px #FFD36A;}25%{box-shadow:0 0 0 3px #fff,0 0 0 6px #6CFFC4,0 0 16px 5px #6CB6FF;}50%{box-shadow:0 0 0 3px #fff,0 0 0 6px #6CB6FF,0 0 16px 5px #C46CFF;}75%{box-shadow:0 0 0 3px #fff,0 0 0 6px #C46CFF,0 0 16px 5px #FF6FC4;}}
   @media (prefers-reduced-motion: reduce){.profile-head.banner-holo,.shopc-banner.banner-holo,.lb-name.banner-holo,.profile-head.banner-holo::after,.shopc-banner.banner-holo::after,.lb-name.banner-holo::after,[class*="nc-shop-"],[class*="fr-shop-"]{animation:none !important;}}
   /* ---- Shop : pistes de cosmétiques à paliers ---- */
+  .chip-bank{margin-left:6px;font-size:12px;font-weight:800;background:#7A4EC9;color:#fff;border-radius:999px;padding:1px 7px;} .chip-bank.late{background:#C0392B;}
+  .bank-box{background:var(--bg-elevated);border:1px solid var(--border);border-radius:10px;padding:12px;margin:0 0 10px;} .bank-box h4{margin:0 0 6px;font-size:14px;}
+  .bank-stats{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px;} .bank-stat{flex:1 1 110px;background:var(--bg-elevated);border:1px solid var(--border);border-radius:8px;padding:8px;text-align:center;} .bank-stat b{display:block;font-size:17px;} .bank-stat span{font-size:11.5px;color:var(--text-muted);}
+  .bank-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0;} .bank-row input{width:110px;padding:6px 8px;border:1px solid var(--border);border-radius:8px;font:inherit;background:var(--bg);color:var(--text);}
+  .bank-kinds{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0;} .bank-kind{border:2px solid var(--border);background:var(--bg);border-radius:10px;padding:6px 10px;cursor:pointer;font:inherit;font-size:13px;color:var(--text);text-align:left;} .bank-kind b{display:block;} .bank-kind.on{border-color:#7A4EC9;background:rgba(122,78,201,.12);}
+  .bank-bar{height:8px;background:var(--border);border-radius:99px;overflow:hidden;margin:6px 0;} .bank-bar i{display:block;height:100%;background:linear-gradient(90deg,#7A4EC9,#2ecc71);}
+  .bank-note{font-size:12px;color:var(--text-muted);margin:4px 0;} .bank-late{color:#C0392B;font-weight:700;}
   .shopc-head{font-weight:800;font-size:16px;margin:22px 0 4px;} .shopc-sub{font-size:12.5px;color:var(--text-muted);margin:0 0 10px;}
   .shopc-track{background:var(--bg-elevated);border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-bottom:12px;}
   .shopc-track h4{margin:0 0 8px;font-size:14px;display:flex;justify-content:space-between;gap:8px;} .shopc-track h4 small{font-weight:600;color:var(--text-muted);}
@@ -1577,7 +1584,7 @@
         </div>
       </div>
       <div class="stats-chip">
-        <button class="stat-pill credits-pill" id="creditsBtn" type="button" title="Historique de mes crédits" aria-label="Historique de mes crédits">💰 <span id="chipCredits">0</span></button>
+        <button class="stat-pill credits-pill" id="creditsBtn" type="button" title="Historique de mes crédits" aria-label="Historique de mes crédits">💰 <span id="chipCredits">0</span><span id="chipBank" class="chip-bank" hidden></span></button>
         <span class="stat-pill"><span class="lab">Packs</span> <span id="chipPacks">0/3</span></span>
         <span class="stat-pill" id="chipPseudo">…</span>
         <button class="sound-btn" id="soundBtn" type="button" aria-pressed="true" aria-label="Couper le son" title="Couper le son">🔊</button>
@@ -1719,6 +1726,7 @@
       <div id="shopSoundEl"></div>
       <div id="shopGelEl"></div>
       <div id="shopPoppersEl"></div>
+      <div id="shopBankEl"></div>
       <div id="shopCosmeticsEl"></div>
     </section>
 
@@ -3555,7 +3563,7 @@
   }
 
   // ---------- Numéro de version : « Site » (cette page) et « Serveur » doivent afficher le MÊME numéro ----------
-  const SITE_VERSION = '2026.12.13.1';
+  const SITE_VERSION = '2026.12.14.1';
   (async function showVersions(){
     const el = document.getElementById('siteVersionText'); if (!el) return;
     let srv = null; try { srv = (await (await fetch(API_BASE + '/version')).json()).version; } catch(e) { srv = null; }
@@ -4519,7 +4527,8 @@
       try { renderAdvent(); } catch(e) { /* idem */ }
       try { renderDraftWeekBanner(); } catch(e) { /* idem */ }
       try { renderOnline(meInfo.online); } catch(e) { /* idem */ }                                          // gel de fatigue (ligne sous la barre)
-      document.getElementById('chipCredits').textContent = meInfo.credits;
+      document.getElementById('chipCredits').textContent = (meInfo.bank && meInfo.bank.display_balance != null) ? meInfo.bank.display_balance : meInfo.credits;
+      try { renderBankChip(); } catch(e) { /* rien */ }
       const bonusTotal = Object.values(meInfo.pack_tokens || {}).reduce((a, b) => a + b, 0);
       document.getElementById('chipPacks').textContent = meInfo.stored_packs + '/3' + (bonusTotal ? (' +' + bonusTotal + ' bonus') : '');
       document.getElementById('chipPseudo').textContent = meInfo.pseudo;
@@ -5800,7 +5809,7 @@
   }
 
   async function loadShop(){
-    loadPlayerPacks(); loadShopSound(); loadShopGel(); loadShopPoppers();
+    loadPlayerPacks(); loadShopSound(); loadShopGel(); loadShopPoppers(); loadShopBank();
     try {
       const items = await api('/shop/items');
       const root = document.getElementById('shopItemsEl');
@@ -5882,6 +5891,94 @@
       catch(e) { toast(e.message); buy.disabled = false; }
     });
     row.appendChild(buy); root.appendChild(row);
+  }
+  // ---------- Banque des joueurs (module banque, en essai) : prêter au pot commun, emprunter (24 h, 3 jours, 7 jours) ----------
+  let bankKind = 'court';
+  function renderBankChip(){
+    const el = byId('chipBank'); if (!el) return;
+    const loan = meInfo && meInfo.bank && meInfo.bank.loan;
+    el.hidden = !loan;
+    if (!loan) return;
+    el.textContent = '🏦 −' + loan.remaining;
+    el.classList.toggle('late', loan.status === 'late');
+    el.title = loan.status === 'late' ? 'Dette à la banque : tous tes gains la remboursent' : 'Prêt en cours : ' + loan.remaining + ' crédits à rendre';
+  }
+  function bankWhen(iso){ return new Date(iso + 'Z').toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }); }
+  function bankLeft(sec){ const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60); return h >= 24 ? Math.floor(h / 24) + ' j ' + (h % 24) + ' h' : h + ' h ' + String(m).padStart(2, '0'); }
+  async function bankAction(path, body, okText){
+    try {
+      const r = await api(path, { method: 'POST', body: JSON.stringify(body || {}) });
+      toast(okText(r)); await refreshMe(); loadShopBank();
+    } catch(e) { toast(e.message); }
+  }
+  async function loadShopBank(){
+    const root = byId('shopBankEl'); if (!root) return;
+    if (!(meInfo && meInfo.bank)) { root.innerHTML = ''; return; }
+    let b;
+    try { b = await api('/bank'); } catch(e) { root.innerHTML = ''; return; }
+    const beta = (meInfo.features_public || {}).banque ? '' : ' <span class="draft-beta" data-feature="banque">essai</span>';
+    const p = b.pool, me = b.me, loan = b.loan, bo = b.borrow;
+    let html = '<div class="shopc-head">🏦 Banque des joueurs' + beta + '</div>' +
+      '<p class="shopc-sub">Les crédits prêtés par les joueurs forment un <b>pot commun</b>. D\'autres y empruntent et rendent un peu plus : ces intérêts reviennent aux prêteurs, au prorata de leur part. Aucun crédit n\'est créé : on ne peut emprunter que ce qui a été prêté.</p>' +
+      '<div class="bank-stats"><div class="bank-stat"><b>' + p.cash + '</b><span>disponibles</span></div><div class="bank-stat"><b>' + p.lent + '</b><span>prêtés en ce moment</span></div>' +
+      '<div class="bank-stat"><b>' + p.lenders + '</b><span>prêteur' + (p.lenders > 1 ? 's' : '') + '</span></div><div class="bank-stat"><b>+' + p.interest_30d + '</b><span>intérêts payés (30 j)</span></div></div>';
+    // --- Prêter
+    html += '<div class="bank-box"><h4>💸 Prêter</h4>';
+    if (me.value > 0) {
+      const g = Math.round(me.gain);
+      html += '<div class="bank-note">Ta part vaut <b>' + Math.floor(me.value) + ' crédits</b> (tu as mis ' + me.invested + ', ' + (g >= 0 ? '<b>+' + g + '</b>' : '<span class="bank-late">' + g + '</span>') + '). Retirable maintenant : <b>' + me.withdrawable + '</b>' +
+        (me.withdrawable < Math.floor(me.value) ? ' (le reste est prêté : il revient avec les remboursements)' : '') + '.</div>';
+    } else html += '<div class="bank-note">Prête tes crédits : ta part grandit à chaque remboursement avec intérêts. Une dette jamais payée est une perte partagée entre les prêteurs.</div>';
+    html += '<div class="bank-row"><input type="number" id="bankDep" min="1" inputmode="numeric" placeholder="Crédits"' + (me.can_deposit ? '' : ' disabled') + '>' +
+      '<button class="btn-small" type="button" id="bankDepBtn"' + (me.can_deposit ? '' : ' disabled title="Rembourse d\'abord ton prêt"') + '>Prêter</button></div>';
+    if (me.value > 0) html += '<div class="bank-row"><input type="number" id="bankWd" min="1" max="' + me.withdrawable + '" inputmode="numeric" placeholder="Crédits">' +
+      '<button class="btn-small" type="button" id="bankWdBtn">Retirer</button><button class="btn-secondary" type="button" id="bankWdAll"' + (me.withdrawable < 1 ? ' disabled' : '') + '>Tout retirer (' + me.withdrawable + ')</button></div>' +
+      (loan ? '<div class="bank-note">Un retrait rembourse d\'abord ton prêt en cours.</div>' : '');
+    html += '</div>';
+    // --- Emprunter / mon prêt
+    html += '<div class="bank-box"><h4>🤝 Emprunter</h4>';
+    if (loan) {
+      const pct = Math.round(100 * loan.paid / loan.due), late = loan.status === 'late';
+      html += '<div><b>' + loan.emoji + ' Prêt ' + loan.label.toLowerCase() + '</b> : ' + loan.principal + ' empruntés, <b>' + loan.due + '</b> à rendre (' + Math.round(loan.rate * 100) + ' %)</div>' +
+        '<div class="bank-bar"><i style="width:' + pct + '%"></i></div>' +
+        '<div class="bank-note">Déjà rendu : ' + loan.paid + ' · reste <b>' + loan.remaining + '</b> · ' + (late ? '<span class="bank-late">échéance passée : 100 % de tes gains remboursent ta dette</span>'
+          : 'échéance ' + bankWhen(loan.due_at) + ' (dans ' + bankLeft(loan.seconds_left) + ') · ' + Math.round(loan.auto_share * 100) + ' % de chaque gain rembourse automatiquement') + '</div>' +
+        '<div class="bank-row"><input type="number" id="bankRep" min="1" max="' + loan.remaining + '" inputmode="numeric" placeholder="Crédits">' +
+        '<button class="btn-small" type="button" id="bankRepBtn">Rembourser</button><button class="btn-secondary" type="button" id="bankRepAll"' + (b.credits < loan.remaining ? ' disabled title="Pas assez de crédits"' : '') + '>Tout rembourser (' + loan.remaining + ')</button></div>';
+    } else if (!bo.allowed) {
+      html += '<div class="bank-note">' + escapeHtml(bo.reason || 'Emprunt impossible') + '</div>';
+    } else {
+      html += '<div class="bank-kinds">' + b.offers.map(o => '<button type="button" class="bank-kind' + (o.kind === bankKind ? ' on' : '') + '" data-kind="' + o.kind + '"><b>' + o.emoji + ' ' + o.label + '</b>' +
+        (o.hours >= 48 ? o.hours / 24 + ' jours' : o.hours + ' h') + ' · ' + Math.round(o.rate * 100) + ' %</button>').join('') + '</div>' +
+        '<div class="bank-row"><input type="number" id="bankBor" min="' + bo.min + '" max="' + bo.max + '" inputmode="numeric" placeholder="Crédits"' + (bo.max < bo.min ? ' disabled' : '') + '>' +
+        '<button class="btn-small" type="button" id="bankBorBtn"' + (bo.max < bo.min ? ' disabled' : '') + '>Emprunter</button></div>' +
+        '<div class="bank-note" id="bankPreview"></div>' +
+        '<div class="bank-note">Tu peux emprunter jusqu\'à <b>' + bo.max + '</b> crédits : ce que tu as gagné dans le jeu ces ' + bo.cap_days + ' derniers jours (' + bo.game_gains_7d + ', sans les ventes, enchères, échanges ni remboursements), dans la limite de ce que la banque a de disponible. ' +
+        'Pendant le prêt, <b>' + Math.round(b.auto_share * 100) + ' % de chaque gain</b> rembourse automatiquement. À l\'échéance, le reste est pris sur ton solde ; s\'il ne suffit pas, il devient une dette que tous tes gains suivants remboursent.</div>';
+    }
+    html += '</div>';
+    root.innerHTML = html;
+    const num = id => parseInt((byId(id) || {}).value, 10) || 0;
+    const on = (id, fn) => { const el = byId(id); if (el) el.addEventListener('click', fn); };
+    on('bankDepBtn', () => { const n = num('bankDep'); if (n > 0) bankAction('/bank/deposit', { amount: n }, r => '🏦 ' + r.deposited + ' crédits prêtés à la banque'); });
+    on('bankWdBtn', () => { const n = num('bankWd'); if (n > 0) bankAction('/bank/withdraw', { amount: n }, r => '🏦 ' + r.withdrawn + ' crédits retirés' + (r.repaid ? ' (' + r.repaid + ' pour ton prêt)' : '')); });
+    on('bankWdAll', () => bankAction('/bank/withdraw', { amount: 0 }, r => '🏦 ' + r.withdrawn + ' crédits retirés' + (r.repaid ? ' (' + r.repaid + ' pour ton prêt)' : '')));
+    on('bankRepBtn', () => { const n = num('bankRep'); if (n > 0) bankAction('/bank/repay', { amount: n }, r => r.closed ? '🏦 Prêt soldé, merci !' : '🏦 ' + r.repaid + ' crédits remboursés'); });
+    on('bankRepAll', () => bankAction('/bank/repay', { amount: 0 }, r => '🏦 Prêt soldé, merci !'));
+    root.querySelectorAll('.bank-kind').forEach(k => k.addEventListener('click', () => { bankKind = k.dataset.kind; root.querySelectorAll('.bank-kind').forEach(x => x.classList.toggle('on', x === k)); preview(); }));
+    const preview = () => {
+      const el = byId('bankPreview'); if (!el) return;
+      const o = b.offers.find(x => x.kind === bankKind), n = num('bankBor');
+      el.innerHTML = n >= bo.min && o ? 'Tu reçois <b>' + n + '</b> crédits et tu rends <b>' + (n + Math.ceil(n * o.rate)) + '</b> au plus tard le ' + bankWhen(new Date(Date.now() + o.hours * 3600000).toISOString().slice(0, -1)) + '.' : '';
+    };
+    const bor = byId('bankBor'); if (bor) bor.addEventListener('input', preview);
+    on('bankBorBtn', async () => {
+      const n = num('bankBor'), o = b.offers.find(x => x.kind === bankKind);
+      if (n < bo.min) { toast('On emprunte ' + bo.min + ' crédits au moins'); return; }
+      if (!(await confirmDialog('Emprunter ' + n + ' crédits ?', '<p style="margin:0;">Prêt ' + o.label.toLowerCase() + ' : tu rends <b>' + (n + Math.ceil(n * o.rate)) + ' crédits</b> en ' + (o.hours >= 48 ? o.hours / 24 + ' jours' : o.hours + ' h') + '. ' +
+        Math.round(b.auto_share * 100) + ' % de tes gains remboursent automatiquement ; à l\'échéance, le reste est pris sur ton solde.</p>', 'Emprunter'))) return;
+      bankAction('/bank/borrow', { amount: n, kind: bankKind }, r => '🏦 ' + r.loan.principal + ' crédits empruntés : ' + r.loan.due + ' à rendre');
+    });
   }
   // ---------- La pièce cachée (module hidden_coin) ----------
   // Elle n'est jamais sur la page elle-même : seulement À L'INTÉRIEUR d'une fiche de carte, d'une carte en grand écran, d'un profil,
