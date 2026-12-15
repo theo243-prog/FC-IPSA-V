@@ -8,6 +8,8 @@ Ces textes sont publics : rien d'interne ni de réservé à l'administration.
 """
 
 ENTRIES = [
+    {"id": "2026-12-banque", "date": "2026-12-15", "category": "économie", "title": "🏦 La banque des joueurs",
+     "text": "Prête tes crédits au pot commun et touche ta part des intérêts payés par les emprunteurs. Besoin de crédits ? Emprunte pour 24 h (3 %), 3 jours (7 %) ou 7 jours (15 %), jusqu'à ce que tu as gagné en jouant ces 7 derniers jours. Pendant le prêt, la moitié de tes gains le rembourse ; à l'échéance, le reste est pris sur ton solde, et s'il ne suffit pas, tous tes gains suivants remboursent la dette. Ce que tu as en banque s'affiche à côté de tes crédits."},
     {"id": "2026-12-club-15000-20000", "date": "2026-12-13", "category": "économie", "title": "🎯 Objectif du club : deux nouveaux paliers !",
      "text": "À 15 000 packs ouverts par le club dans le mois, tout le monde reçoit un pack légendaire, et à 20 000 un pack Art avec une carte Art garantie."},
     {"id": "2026-12-nouveaux-succes", "date": "2026-12-11", "category": "autre", "title": "🏅 De nouveaux succès !",
