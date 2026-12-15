@@ -222,7 +222,13 @@ def me_state(db: Session, user: User) -> Optional[dict]:
         if not features.has_access(db, user, FEATURE):
             return None
         loan = open_loan(db, user.id)
-        out = {"loan": loan_out(loan)}
+        out = {"loan": loan_out(loan), "deposit": None}
+        share = db.get(BankShare, user.id)
+        if share is not None and (share.parts or 0) > 0:                  # ce que vaut sa part du pot (bandeau du site)
+            st = state_row(db)
+            value = (share.parts / st.parts * pool_value(db, st)) if st.parts > 0 else 0.0
+            out["deposit"] = {"value": int(math.floor(value)), "invested": int(share.invested or 0),
+                              "gain": int(math.floor(value - (share.invested or 0)))}
         if loan is not None and loan.status == "late":
             out["display_balance"] = int(user.credits or 0) - remaining(loan)
         return out

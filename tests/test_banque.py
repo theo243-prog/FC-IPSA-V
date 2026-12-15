@@ -34,6 +34,8 @@ print("2) PRÊTER")
 r = c.post("/bank/deposit", json={"amount": 600}, headers=H["bk_pret"])
 ok(r.status_code == 200 and U("bk_pret").credits == 400 and r.json()["pool"]["cash"] == 600 and r.json()["me"]["value"] == 600, "600 prêtés : solde 400, pot 600, part 600")
 ok(c.post("/bank/deposit", json={"amount": 5000}, headers=H["bk_pret"]).status_code == 400, "plus que son solde : refusé")
+dep = c.get("/me", headers=H["bk_pret"]).json()["bank"]["deposit"]
+ok(dep == {"value": 600, "invested": 600, "gain": 0}, "/me : ce que vaut son dépôt (bandeau du site)")
 
 print("3) PLAFOND D'EMPRUNT : GAINS DU JEU DES 7 DERNIERS JOURS")
 gain("bk_emp", 300); gain("bk_emp", 500, "Vente au marché"); gain("bk_emp", 200, "Enchère dépassée : remboursement"); gain("bk_emp", 100, "Victoire 1v1 (mises)")
@@ -54,6 +56,7 @@ ok(r.json()["pool"]["cash"] == 400, "le pot n'a plus que 400 disponibles")
 ok(c.post("/bank/borrow", json={"amount": 20, "kind": "court"}, headers=H["bk_emp"]).status_code == 400, "un seul prêt à la fois")
 ok(c.post("/bank/deposit", json={"amount": 10}, headers=H["bk_emp"]).status_code == 400, "pas de dépôt avec un prêt en cours")
 ok(c.get("/me", headers=H["bk_emp"]).json()["bank"]["loan"]["remaining"] == 230, "/me : le prêt en cours (badge de l'en-tête)")
+ok(c.get("/me", headers=H["bk_emp"]).json()["bank"]["deposit"] is None, "/me : pas de dépôt pour l'emprunteur")
 hist = c.get("/credits/history", headers=H["bk_emp"]).json()["items"]
 ok(hist[0]["label"] == "Banque : emprunt" and hist[0]["delta"] == 200, "l'emprunt est dans l'historique des crédits")
 
