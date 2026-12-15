@@ -284,7 +284,20 @@
   @keyframes shopHoloRing{0%,100%{box-shadow:0 0 0 3px #fff,0 0 0 6px #FF6FC4,0 0 16px 5px #FFD36A;}25%{box-shadow:0 0 0 3px #fff,0 0 0 6px #6CFFC4,0 0 16px 5px #6CB6FF;}50%{box-shadow:0 0 0 3px #fff,0 0 0 6px #6CB6FF,0 0 16px 5px #C46CFF;}75%{box-shadow:0 0 0 3px #fff,0 0 0 6px #C46CFF,0 0 16px 5px #FF6FC4;}}
   @media (prefers-reduced-motion: reduce){.profile-head.banner-holo,.shopc-banner.banner-holo,.lb-name.banner-holo,.profile-head.banner-holo::after,.shopc-banner.banner-holo::after,.lb-name.banner-holo::after,[class*="nc-shop-"],[class*="fr-shop-"]{animation:none !important;}}
   /* ---- Shop : pistes de cosmétiques à paliers ---- */
-  .chip-bank{margin-left:6px;font-size:12px;font-weight:800;background:#7A4EC9;color:#fff;border-radius:999px;padding:1px 7px;} .chip-bank.late{background:#C0392B;}
+  .bank-pill{cursor:pointer;font-family:var(--font-body);position:relative;overflow:hidden;gap:5px;border-color:rgba(242,193,78,.6);background:linear-gradient(135deg,rgba(242,193,78,.16),rgba(122,78,201,.2));}
+  .bank-pill:hover{background:linear-gradient(135deg,rgba(242,193,78,.28),rgba(122,78,201,.32));}
+  .bank-pill .bank-val{color:#FFE29A;font-variant-numeric:tabular-nums;}
+  .bank-pill .bank-gain{font-size:11px;font-weight:800;color:#7CF2A8;font-variant-numeric:tabular-nums;}
+  .bank-pill .bank-debt{font-size:12px;font-weight:800;color:#fff;background:#7A4EC9;border-radius:999px;padding:1px 7px;font-variant-numeric:tabular-nums;}
+  .bank-pill .bank-debt.late{background:#C0392B;}
+  .bank-pill.empty .bank-val{display:none;}
+  .bank-pill::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(255,226,154,.45) 50%,transparent 70%);transform:translateX(-120%);pointer-events:none;}
+  .bank-pill.up::after{animation:bankShine 1.1s ease-out;}
+  .bank-pill.up .bank-val{animation:bankPop .6s ease-out;}
+  @keyframes bankShine{to{transform:translateX(120%);}}
+  @keyframes bankPop{0%{transform:scale(1);}40%{transform:scale(1.25);color:#7CF2A8;}100%{transform:scale(1);}}
+  @media (max-width:760px){.bank-pill .bank-gain{display:none;}}
+  @media (prefers-reduced-motion: reduce){.bank-pill.up::after,.bank-pill.up .bank-val{animation:none;}}
   .bank-box{background:var(--bg-elevated);border:1px solid var(--border);border-radius:10px;padding:12px;margin:0 0 10px;} .bank-box h4{margin:0 0 6px;font-size:14px;}
   .bank-stats{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px;} .bank-stat{flex:1 1 110px;background:var(--bg-elevated);border:1px solid var(--border);border-radius:8px;padding:8px;text-align:center;} .bank-stat b{display:block;font-size:17px;} .bank-stat span{font-size:11.5px;color:var(--text-muted);}
   .bank-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0;} .bank-row input{width:110px;padding:6px 8px;border:1px solid var(--border);border-radius:8px;font:inherit;background:var(--bg);color:var(--text);}
@@ -1596,7 +1609,8 @@
         </div>
       </div>
       <div class="stats-chip">
-        <button class="stat-pill credits-pill" id="creditsBtn" type="button" title="Historique de mes crédits" aria-label="Historique de mes crédits">💰 <span id="chipCredits">0</span><span id="chipBank" class="chip-bank" hidden></span></button>
+        <button class="stat-pill credits-pill" id="creditsBtn" type="button" title="Historique de mes crédits" aria-label="Historique de mes crédits">💰 <span id="chipCredits">0</span></button>
+        <button class="stat-pill bank-pill" id="bankBtn" type="button" hidden aria-label="Ma banque"><span class="bank-ico" aria-hidden="true">🏦</span><span class="bank-val" id="bankVal">0</span><span class="bank-gain" id="bankGain" hidden></span><span class="bank-debt" id="bankDebt" hidden></span></button>
         <span class="stat-pill"><span class="lab">Packs</span> <span id="chipPacks">0/3</span></span>
         <span class="stat-pill" id="chipPseudo">…</span>
         <button class="sound-btn" id="soundBtn" type="button" aria-pressed="true" aria-label="Couper le son" title="Couper le son">🔊</button>
@@ -3585,7 +3599,7 @@
   }
 
   // ---------- Numéro de version : « Site » (cette page) et « Serveur » doivent afficher le MÊME numéro ----------
-  const SITE_VERSION = '2026.12.15.2';
+  const SITE_VERSION = '2026.12.15.3';
   (async function showVersions(){
     const el = document.getElementById('siteVersionText'); if (!el) return;
     let srv = null; try { srv = (await (await fetch(API_BASE + '/version')).json()).version; } catch(e) { srv = null; }
@@ -5923,14 +5937,37 @@
   }
   // ---------- Banque des joueurs (module banque, en essai) : prêter au pot commun, emprunter (24 h, 3 jours, 7 jours) ----------
   let bankKind = 'court';
+  let bankShown = null;                                   // dernière valeur affichée (pour l'animation)
+  const bankReduce = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   function renderBankChip(){
-    const el = byId('chipBank'); if (!el) return;
-    const loan = meInfo && meInfo.bank && meInfo.bank.loan;
-    el.hidden = !loan;
-    if (!loan) return;
-    el.textContent = '🏦 −' + loan.remaining;
-    el.classList.toggle('late', loan.status === 'late');
-    el.title = loan.status === 'late' ? 'Dette à la banque : tous tes gains la remboursent' : 'Prêt en cours : ' + loan.remaining + ' crédits à rendre';
+    const el = byId('bankBtn'); if (!el) return;
+    const b = meInfo && meInfo.bank, dep = b && b.deposit, loan = b && b.loan;
+    el.hidden = !(dep || loan);
+    if (el.hidden) { bankShown = null; return; }
+    const val = dep ? dep.value : 0;
+    el.classList.toggle('empty', !dep);
+    const g = byId('bankGain'); g.hidden = !(dep && dep.gain >= 1); if (dep) g.textContent = '+' + dep.gain;
+    const d = byId('bankDebt'); d.hidden = !loan;
+    if (loan) { d.textContent = '−' + loan.remaining; d.classList.toggle('late', loan.status === 'late'); }
+    const lines = [];
+    if (dep) lines.push('En banque : ' + val + ' crédits (déposés : ' + dep.invested + (dep.gain >= 1 ? ', intérêts gagnés : +' + dep.gain : '') + ')');
+    if (loan) lines.push(loan.status === 'late' ? 'Dette : ' + loan.remaining + ' crédits, tous tes gains la remboursent' : 'Prêt en cours : ' + loan.remaining + ' crédits à rendre avant ' + bankWhen(loan.due_at));
+    el.title = lines.join(' · ') + ' — toucher pour ouvrir la banque';
+    const v = byId('bankVal');
+    if (bankShown === null || !dep || bankReduce()) { v.textContent = val; }
+    else if (val !== bankShown) {                         // le dépôt a bougé : le chiffre défile jusqu'à la nouvelle valeur
+      const from = bankShown, t0 = performance.now(), dur = 900;
+      const step = now => { const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3); v.textContent = Math.round(from + (val - from) * e); if (k < 1) requestAnimationFrame(step); };
+      requestAnimationFrame(step);
+      if (val > from) { el.classList.remove('up'); void el.offsetWidth; el.classList.add('up'); setTimeout(() => el.classList.remove('up'), 1200); }
+    }
+    bankShown = dep ? val : null;
+  }
+  function openBank(){
+    openTab('shop');
+    let tries = 0;
+    const go = () => { const r = byId('shopBankEl'); if (r && r.firstElementChild) r.scrollIntoView({ behavior: bankReduce() ? 'auto' : 'smooth', block: 'start' }); else if (++tries < 20) setTimeout(go, 150); };
+    setTimeout(go, 100);
   }
   function bankWhen(iso){ return new Date(iso + 'Z').toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }); }
   function bankLeft(sec){ const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60); return h >= 24 ? Math.floor(h / 24) + ' j ' + (h % 24) + ' h' : h + ' h ' + String(m).padStart(2, '0'); }
@@ -7943,6 +7980,7 @@
     coinTry('window:credits', body);
   }
   byId('creditsBtn').addEventListener('click', () => openCredits('all'));
+  byId('bankBtn').addEventListener('click', openBank);
   byId('creditsClose').addEventListener('click', () => { byId('creditsModal').style.display = 'none'; });
   byId('creditsModal').addEventListener('click', e => { if (e.target.id === 'creditsModal') byId('creditsModal').style.display = 'none'; });
 
