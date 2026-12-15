@@ -340,6 +340,8 @@ ADMIN_HTML = r"""<!doctype html>
         sel.innerHTML = list.map(function(e){ return '<option value="' + e.key + '">' + escapeHtml((e.icon || '') + ' ' + e.label + ' (' + e.key + ')') + '</option>'; }).join('');
         if (list.some(function(e){ return e.key === cur; })) sel.value = cur;
       });
+      var names = {}; list.forEach(function(e){ if (/^ed\d+$/.test(e.key)) names[e.key] = ((e.icon || '') + ' ' + e.label + ' (' + e.key + ')').trim(); });
+      document.querySelectorAll('select option').forEach(function(o){ if (names[o.value]) o.textContent = names[o.value]; });  // ed1 → « 🧧 Nouvel an chinois (ed1) » dans tous les menus
     } catch (e) { /* les listes de départ restent */ }
   }
   window.__admin_refresh = refreshEditionSelects;

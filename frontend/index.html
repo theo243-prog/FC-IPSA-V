@@ -884,10 +884,8 @@
   @keyframes cnyFloat{0%,100%{transform:translateY(0) rotate(0);}50%{transform:translateY(-4px) rotate(24deg);}}
   .cny-coin{z-index:2;animation:cnyCoin 2.8s ease-in-out infinite;filter:drop-shadow(0 0 4px rgba(255,214,120,.9));}
   @keyframes cnyCoin{0%,100%{transform:rotateY(0);}50%{transform:rotateY(180deg);}}
-  .cny-shine{inset:0;z-index:4;border-radius:inherit;background:linear-gradient(115deg,transparent 36%,rgba(255,226,150,.38) 47%,rgba(255,250,225,.6) 50%,rgba(255,226,150,.38) 53%,transparent 64%);background-size:260% 100%;mix-blend-mode:screen;animation:cnyShine 5s ease-in-out infinite;}
-  @keyframes cnyShine{0%{background-position:150% 0;}55%,100%{background-position:-60% 0;}}
   @keyframes cnyGlow{0%,100%{box-shadow:var(--shadow),inset 0 0 0 2px #F2C14E,0 0 6px rgba(242,193,78,.5);}50%{box-shadow:var(--shadow),inset 0 0 0 2px #F2C14E,0 0 32px 7px rgba(255,96,40,.95);}}
-  @media (prefers-reduced-motion: reduce){.cny-lantern,.cny-blossom,.cny-coin,.cny-shine{animation:none;}.cny-shine{display:none;}}
+  @media (prefers-reduced-motion: reduce){.cny-lantern,.cny-blossom,.cny-coin{animation:none;}}
   .card-deco-web{top:0;width:46%;aspect-ratio:1/1;z-index:1;opacity:.85;}
   .card-deco-web.tl{left:0;} .card-deco-web.tr{right:0;transform:scaleX(-1);}
   .card-deco-pk{right:6px;bottom:7px;width:19px;height:19px;z-index:2;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6));}
@@ -2411,8 +2409,7 @@
     return '<svg class="card-deco cny-cloud" viewBox="0 0 120 40" preserveAspectRatio="none" aria-hidden="true"><use href="#cny-cloud" width="120" height="40"/></svg>' +
       '<svg class="card-deco cny-lantern l" viewBox="0 0 40 70" aria-hidden="true"><use href="#cny-lantern" width="40" height="70"/></svg><svg class="card-deco cny-lantern r" viewBox="0 0 40 70" aria-hidden="true"><use href="#cny-lantern" width="40" height="70"/></svg>' +
       CNY_BLOSSOMS.map((b, i) => '<svg class="card-deco cny-blossom" aria-hidden="true" style="left:' + b[0] + '%;top:' + b[1] + '%;width:' + b[2] + 'px;height:' + b[2] + 'px;animation-delay:-' + i * 0.9 + 's"><use href="#cny-blossom" width="100%" height="100%"/></svg>').join('') +
-      '<svg class="card-deco cny-coin" aria-hidden="true" style="left:6%;bottom:24%;width:11px;height:11px"><use href="#cny-coin" width="100%" height="100%"/></svg><svg class="card-deco cny-coin" aria-hidden="true" style="right:7%;bottom:30%;width:9px;height:9px;animation-delay:-1.4s"><use href="#cny-coin" width="100%" height="100%"/></svg>' +
-      '<div class="card-deco cny-shine" aria-hidden="true"></div>';
+      '<svg class="card-deco cny-coin" aria-hidden="true" style="left:6%;bottom:24%;width:11px;height:11px"><use href="#cny-coin" width="100%" height="100%"/></svg><svg class="card-deco cny-coin" aria-hidden="true" style="right:7%;bottom:30%;width:9px;height:9px;animation-delay:-1.4s"><use href="#cny-coin" width="100%" height="100%"/></svg>';
   }
   function editionDecor(tier){
     if (edDesign(tier) === 'nouvel-an-chinois') return cnyDecor();
@@ -2521,7 +2518,7 @@
   // Elle s'incline selon la souris ou le doigt ; un reflet de lumière suit le pointeur, et les cartes holographiques ont en plus un reflet
   // arc-en-ciel. Fermer : ✕, toucher le fond, ou Échap. Avec « réduire les animations », la carte ne bouge pas.
   const CV_HOLO = ['legendaire', 'art', 'speciale', 'secrete'];
-  const cvIsHolo = card => CV_HOLO.includes(card.tier) || !!bonusKind(card) || !!edDesign(card.tier);       // (une édition à habillage dessiné brille aussi)
+  const cvIsHolo = card => CV_HOLO.includes(card.tier) || !!bonusKind(card);
   function cvButtonHTML(){ return '<button class="btn-secondary cv-btn" type="button" data-cv-open>🔍 Voir la carte en grand</button>'; }
   function wireCardViewer(root, card){
     const b = root && root.querySelector('[data-cv-open]');
@@ -3588,7 +3585,7 @@
   }
 
   // ---------- Numéro de version : « Site » (cette page) et « Serveur » doivent afficher le MÊME numéro ----------
-  const SITE_VERSION = '2026.12.15.1';
+  const SITE_VERSION = '2026.12.15.2';
   (async function showVersions(){
     const el = document.getElementById('siteVersionText'); if (!el) return;
     let srv = null; try { srv = (await (await fetch(API_BASE + '/version')).json()).version; } catch(e) { srv = null; }
