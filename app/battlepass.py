@@ -295,12 +295,18 @@ def pass_card(db: Session, key: str, theme_id: str) -> Card:
     return card
 
 
+def theme_edition(db: Session, theme_id: str):
+    """L'édition limitée d'un thème : la sienne (Halloween, Noël) ou l'édition libre créée avec son habillage (Nouvel an chinois), sinon None."""
+    th = P.THEMES.get(theme_id, {})
+    return th.get("edition") or (game_logic.edition_for_design(db, th["edition_design"]) if th.get("edition_design") else None)
+
+
 def _edition_pack(db: Session, user: User, theme_id: str, n: int, season: str = None) -> dict:
     """Un « pack d'édition limitée » de n cartes de l'édition du thème. Depuis le 20/11/2026 (branche pack-edition-pass), c'est un VRAI pack
     rangé dans la réserve de l'onglet Packs (edition_packs), ouvert avec l'animation ; avant, les cartes allaient directement dans la
     collection. Sans édition (ou sans carte), repli inchangé : packs rares."""
     from . import edition_packs
-    ed = P.THEMES[theme_id].get("edition"); has_cards = bool(ed) and db.query(Card).filter(Card.tier == Tier(ed)).first() is not None
+    ed = theme_edition(db, theme_id); has_cards = bool(ed) and db.query(Card).filter(Card.tier == Tier(ed)).first() is not None
     if not has_cards:
         ps = user.pack_state; ps.rare_pack_tokens = (getattr(ps, "rare_pack_tokens", 0) or 0) + (1 if n <= 2 else 2)
         return {"fallback": "pack rare", "count": 1 if n <= 2 else 2}

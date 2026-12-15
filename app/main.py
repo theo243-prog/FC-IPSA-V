@@ -1238,10 +1238,31 @@ def admin_define_edition(payload: schemas_social.DefineEditionRequest, db: Sessi
         raise HTTPException(status_code=400, detail="Cet emplacement a déjà des cartes : on ne change plus son nom. Choisis un autre emplacement (ou supprime d'abord ses cartes)")
     if label.lower() in taken - ({game_logic.edition_spec(db, slot)["label"].lower()} if game_logic.edition_configured(db, slot) else set()):
         raise HTTPException(status_code=400, detail="Une édition porte déjà ce nom")
-    game_logic.define_edition(db, slot, label, icon, payload.color1.upper(), payload.color2.upper(), s_day.isoformat(), e_day.isoformat())
+    design = (payload.design or "").strip().lower()
+    if design and design not in game_logic.EDITION_DESIGNS:
+        raise HTTPException(status_code=400, detail="Habillage inconnu : " + ", ".join(game_logic.EDITION_DESIGNS))
+    game_logic.define_edition(db, slot, label, icon, payload.color1.upper(), payload.color2.upper(), s_day.isoformat(), e_day.isoformat(), design or None)
     db.commit()
     return {"status": "ok", "slot": slot, "edition": game_logic.edition_info(db, slot),
             "suite": "Crée maintenant ses cartes : « Créer les cartes d'une édition » avec l'édition « %s »." % slot}
+
+
+class EditionDesignRequest(BaseModel):
+    edition: str                          # ed1 à ed12
+    design: str = ""                      # game_logic.EDITION_DESIGNS (ex. « nouvel-an-chinois »), vide = retour aux 2 couleurs
+
+
+@app.post("/admin/edition-design", dependencies=[Depends(require_admin)])
+def admin_edition_design(payload: EditionDesignRequest, db: Session = Depends(get_db)):
+    """Habillage dessiné d'une édition libre déjà créée, même si elle a déjà des cartes (seulement l'apparence : rien d'autre ne change)."""
+    key, design = payload.edition.strip().lower(), (payload.design or "").strip().lower()
+    if key not in game_logic.CUSTOM_EDITION_SLOTS or not game_logic.edition_configured(db, key):
+        raise HTTPException(status_code=404, detail="Édition libre introuvable (ed1 à ed12, déjà créée)")
+    if design and design not in game_logic.EDITION_DESIGNS:
+        raise HTTPException(status_code=400, detail="Habillage inconnu : " + ", ".join(game_logic.EDITION_DESIGNS))
+    game_logic.set_edition_design(db, key, design or None)
+    db.commit()
+    return {"status": "ok", "edition": game_logic.edition_info(db, key)}
 
 
 @app.post("/admin/remove-edition", dependencies=[Depends(require_admin)])
