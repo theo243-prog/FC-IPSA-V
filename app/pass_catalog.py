@@ -32,12 +32,17 @@ THEMES = {
     "automne": {"name": "Automne", "emoji": "🍂", "c1": "#3B1D0A", "c2": "#F2994A", "accent": "#FFD27D", "edition": None,
                 "emojis": [("🍂", "Feuille"), ("🍁", "Érable"), ("🌰", "Châtaigne"), ("🍄", "Champignon"), ("🍎", "Pomme"), ("🦔", "Hérisson"), ("🌾", "Blé"), ("☔", "Parapluie"), ("🍇", "Raisin"), ("🪵", "Bûche"), ("🦊", "Renard"), ("🍵", "Thé")],
                 "titles": ["Roi des feuilles", "Buteur d'automne", "Gardien des bois", "Renard du milieu", "Maître des récoltes", "Défenseur ocre"]},
+    # Nouvel an chinois (branche nouvel-an-chinois, 15/12/2026, demandé par Théo) : thème de janvier 2027 (année de la Chèvre de feu). Son édition limitée
+    # est une édition libre créée dans l'administration avec l'habillage « nouvel-an-chinois » (edition_design) : battlepass.theme_edition la retrouve.
+    "nouvel_an_chinois": {"name": "Nouvel an chinois", "emoji": "🧧", "c1": "#7A0A12", "c2": "#F2C14E", "accent": "#FF4D3D", "edition": None, "edition_design": "nouvel-an-chinois",
+                          "emojis": [("🧧", "Enveloppe rouge"), ("🏮", "Lanterne"), ("🐉", "Dragon"), ("🧨", "Pétard"), ("🎆", "Feu d'artifice"), ("🥟", "Ravioli"), ("🍊", "Mandarine"), ("🐐", "Chèvre"), ("🪭", "Éventail"), ("🎋", "Bambou"), ("🐲", "Tête de dragon"), ("🌕", "Pleine lune")],
+                          "titles": ["Dragon du terrain", "Maître des lanternes", "Porte-bonheur du club", "Buteur de jade", "Chèvre de feu", "Gardien du dragon"]},
     "classique": {"name": "Classique", "emoji": "⚽", "c1": "#16112B", "c2": "#E9C46A", "accent": "#FF2FD1", "edition": None,
                   "emojis": [("⚽", "Ballon"), ("🏆", "Trophée"), ("🥅", "But"), ("🧤", "Gants"), ("👟", "Crampons"), ("🎽", "Maillot"), ("🥇", "Médaille d'or"), ("📣", "Mégaphone"), ("🚩", "Corner"), ("🟨", "Carton jaune"), ("⏱️", "Chrono"), ("🔥", "Flamme")],
                   "titles": ["Roi du stade", "Buteur d'élite", "Mur infranchissable", "Chef d'orchestre", "Capitaine de saison", "Légende du club"]},
 }
 THEME_BY_NAME = {t["name"]: k for k, t in THEMES.items()}
-DEFAULT_THEME_BY_MONTH = {1: "hiver", 2: "hiver", 3: "printemps", 4: "printemps", 5: "printemps", 6: "ete", 7: "ete", 8: "ete", 9: "automne", 10: "automne", 11: "halloween", 12: "noel"}
+DEFAULT_THEME_BY_MONTH = {1: "nouvel_an_chinois", 2: "hiver", 3: "printemps", 4: "printemps", 5: "printemps", 6: "ete", 7: "ete", 8: "ete", 9: "automne", 10: "automne", 11: "halloween", 12: "noel"}
 CYCLE = ["badge", "banner", "frame", "name_color", "title", "stickers", "share_bg"]      # l'ordre des décorations, niveau après niveau (ne pas changer : les objets déjà réclamés en dépendent)
 KINDS = CYCLE + ["sound"]
 KIND_LABELS = {"badge": "Badge", "banner": "Bannière", "frame": "Cadre", "name_color": "Couleur du pseudo", "title": "Titre", "stickers": "Autocollants", "share_bg": "Fond d'image", "sound": "Son d'ouverture"}

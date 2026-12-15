@@ -99,7 +99,7 @@ c.post("/chat", json={"text": "salut"}, headers=H["p3"]); m = [x for x in c.get(
 sty = c.get("/pass/styles").json(); ok(len(sty["items"]) == len(P.ITEMS) and sty["items"][by["frame"][0]]["style"]["css"].startswith("box-shadow") and "halloween" in sty["themes"] and c.get("/me", headers=H["p3"]).json()["pass_todo"] >= 0, f"le dessin des {len(sty['items'])} objets est public (pour afficher ceux des autres) ; /me donne le nombre de récompenses à réclamer")
 print("6 bis) SONS D'OUVERTURE DE PACKS")
 snd = {t: P.ITEMS[P.sound_id(t)] for t in P.THEMES}
-ok(len(snd) == 7 and all(P.premium_reward(t, 18, "2026-11")["item"] == P.sound_id(t) for t in P.THEMES), "un son par thème (7), au niveau 18 de la piste Premium à partir de novembre 2026")
+ok(len(snd) == len(P.THEMES) == 8 and all(P.premium_reward(t, 18, "2026-11")["item"] == P.sound_id(t) for t in P.THEMES), "un son par thème (8 depuis le Nouvel an chinois), au niveau 18 de la piste Premium à partir de novembre 2026")
 ok(all(s["kind"] == "sound" and s["name"] == "Son d'ouverture " + P.THEMES[t]["name"] and s["style"]["file"] == "sounds/%s.mp3" % t and s["level"] == 18 for t, s in snd.items()), "chacun s'appelle « Son d'ouverture <Thème> » et joue frontend/sounds/<thème>.mp3")
 ok(P.premium_reward("automne", 18, "2026-10")["item"] == "pass-automne-18" and P.ITEMS["pass-automne-18"]["kind"] == "name_color" and P.premium_reward("halloween", 17, "2026-11")["item"] == "pass-halloween-17", "octobre 2026 garde sa couleur de pseudo au niveau 18 ; les autres niveaux ne changent pas")
 ok(all(i in P.ITEMS and P.ITEMS[i]["kind"] == "name_color" for i in ("pass-halloween-18", "pass-noel-18")), "les anciennes couleurs de pseudo du niveau 18 restent au catalogue (ceux qui les ont réclamées les gardent)")

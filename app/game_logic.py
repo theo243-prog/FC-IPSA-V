@@ -149,6 +149,9 @@ EDITIONS = {
 }
 for _slot in CUSTOM_EDITION_SLOTS:       # un emplacement pas encore configuré : jamais « en cours » (dates très lointaines) et sans carte
     EDITIONS[_slot] = {"label": "Édition libre " + _slot[2:], "icon": "🎁", "start": "2100-01-01", "end": "2100-01-01", "custom": True}
+# Habillages dessinés pour une édition libre (branche nouvel-an-chinois, 15/12/2026, demandé par Théo) : choisis à la création de l'édition,
+# le site remplace alors le style aux 2 couleurs par un décor fait main (lanternes, nuages, pièces d'or…).
+EDITION_DESIGNS = {"nouvel-an-chinois": "Nouvel an chinois"}
 EDITION_SHARE = {"classique": 0.035, "match": 0.06}     # part des cartes tirées qui sont de l'édition en cours (3,5 % / 6 %)
 
 
@@ -176,7 +179,7 @@ def _edition_defs(db: Session) -> dict:
 def edition_spec(db: Session, key: str) -> dict:
     """Nom, emoji, couleurs et dates de départ d'une édition (pour une édition libre : ceux que tu as choisis)."""
     spec = dict(EDITIONS[key])
-    spec.update({k: v for k, v in _edition_defs(db).get(key, {}).items() if k in ("label", "icon", "c1", "c2", "start", "end")})
+    spec.update({k: v for k, v in _edition_defs(db).get(key, {}).items() if k in ("label", "icon", "c1", "c2", "start", "end", "design")})
     return spec
 
 
@@ -185,16 +188,39 @@ def edition_configured(db: Session, key: str) -> bool:
     return key in EDITIONS and (not EDITIONS[key].get("custom") or key in _edition_defs(db))
 
 
-def define_edition(db: Session, key: str, label: str, icon: str, c1: str, c2: str, start: str, end: str) -> None:
+def define_edition(db: Session, key: str, label: str, icon: str, c1: str, c2: str, start: str, end: str, design: str = None) -> None:
     """Configure (ou reconfigure) un emplacement libre. Le contrôle des valeurs est fait par la route d'administration."""
     import json
     defs = _edition_defs(db)
     defs[key] = {"label": label, "icon": icon, "c1": c1, "c2": c2, "start": start, "end": end}
+    if design:
+        defs[key]["design"] = design
     row = db.get(AppSetting, "edition_defs")
     if row is None:
         db.add(AppSetting(key="edition_defs", value=json.dumps(defs)))
     else:
         row.value = json.dumps(defs)
+
+
+def set_edition_design(db: Session, key: str, design: str = None) -> None:
+    """Pose (ou retire) l'habillage dessiné d'une édition libre déjà créée, même si elle a des cartes (purement visuel)."""
+    import json
+    defs = _edition_defs(db)
+    if design:
+        defs.setdefault(key, {})["design"] = design
+    elif key in defs:
+        defs[key].pop("design", None)
+    row = db.get(AppSetting, "edition_defs")
+    if row is None:
+        db.add(AppSetting(key="edition_defs", value=json.dumps(defs)))
+    else:
+        row.value = json.dumps(defs)
+
+
+def edition_for_design(db: Session, design: str):
+    """L'édition libre créée avec cet habillage (la plus récente si plusieurs), ou None."""
+    keys = [k for k in CUSTOM_EDITION_SLOTS if edition_configured(db, k) and edition_spec(db, k).get("design") == design]
+    return max(keys, key=lambda k: edition_window(db, k)[0]) if keys else None
 
 
 def remove_edition(db: Session, key: str) -> None:
@@ -241,7 +267,7 @@ def edition_info(db: Session, key: str, today=None) -> dict:
     n = db.query(Card).filter_by(tier=Tier(key)).count()
     spec = edition_spec(db, key)
     return {"key": key, "label": spec["label"], "icon": spec["icon"], "c1": spec.get("c1"), "c2": spec.get("c2"), "custom": bool(spec.get("custom")),
-            "configured": edition_configured(db, key), "start": start.isoformat(), "end": end.isoformat(), "status": edition_status(db, key, today), "cards": n}
+            "configured": edition_configured(db, key), "design": spec.get("design") or None, "start": start.isoformat(), "end": end.isoformat(), "status": edition_status(db, key, today), "cards": n}
 
 
 def weights_with_editions(db: Session, base_weights: dict, kind: str, counts: dict, today=None) -> dict:

@@ -72,6 +72,7 @@ def summarize(path: str, payload) -> str:
         if name == "card-photo-size": return "Taille de la photo de %s (%s) : %s" % (_s(p, "player_name"), _s(p, "tier"), _s(p, "size"))
         if name == "set-player-photo": return "Photo de %s%s" % (_s(p, "player_name"), " (rareté " + _s(p, "tier") + ")" if _s(p, "tier") else "")
         if name == "set-player-poste": return "Poste de %s : %s" % (_s(p, "player_name"), _s(p, "poste"))
+        if name == "edition-design": return "Habillage de l'édition %s : %s" % (_s(p, "edition"), _s(p, "design") or "2 couleurs")
         if name == "define-edition": return "Édition « %s » %s créée (%s → %s)" % (_s(p, "label"), _s(p, "icon"), _s(p, "start"), _s(p, "end"))
         if name == "remove-edition": return "Édition %s supprimée" % _s(p, "edition")
         if name == "set-edition-dates": return "Dates de l'édition %s : %s → %s%s" % (_s(p, "edition"), _s(p, "start", "—"), _s(p, "end", "—"), " (retour aux dates d'origine)" if p.get("reset") else "")

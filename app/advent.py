@@ -126,7 +126,7 @@ def label(reward: dict) -> str:
 def _edition_of_season(db: Session) -> str:
     from . import battlepass, pass_catalog
     s = start_date(db)
-    ed = pass_catalog.THEMES.get(battlepass.theme_for(db, "%04d-%02d" % (s.year, s.month)), {}).get("edition")
+    ed = battlepass.theme_edition(db, battlepass.theme_for(db, "%04d-%02d" % (s.year, s.month)))
     return ed or "noel"
 
 

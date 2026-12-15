@@ -12,6 +12,7 @@ class DefineEditionRequest(BaseModel):
     start: str                          # premier jour, AAAA-MM-JJ
     end: str                            # dernier jour, AAAA-MM-JJ
     slot: Optional[str] = "auto"        # ed1 à ed6, ou « auto » = le premier emplacement libre
+    design: Optional[str] = ""         # habillage dessiné (game_logic.EDITION_DESIGNS, ex. « nouvel-an-chinois »), vide = 2 couleurs
 
 
 class RemoveEditionRequest(BaseModel):
